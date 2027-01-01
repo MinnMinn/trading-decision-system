@@ -68,4 +68,5 @@ def dense_start(df, step):
     span = 200 * step * 5
     while j + 200 < len(ts) and ts[j + 200] - ts[j] > span:
         j += 1
-    return int(ts[j])
+    wide = np.flatnonzero(np.diff(ts[j:j + 200]) >= 20 * 3600)
+    return int(ts[j + wide[-1] + 1] if len(wide) else ts[j])

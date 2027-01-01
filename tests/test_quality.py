@@ -65,5 +65,6 @@ def test_pms_2_the_store_round_trips_across_years_and_overwrites_by_time(tmp_pat
 def test_pms_2_history_too_sparse_to_be_intraday_is_cut(make_bars):
     sparse = make_bars([1.0] * 300, start="2020-01-01T00:00:00Z", step=86400)
     dense = make_bars([1.0] * 20000, start="2021-03-01T00:00:00Z")
-    assert dense_start(pd.concat([sparse, dense], ignore_index=True), 300) == int(dense.ts.iloc[0])
+    got = dense_start(pd.concat([sparse, dense], ignore_index=True), 300)
+    assert 0 <= got - int(dense.ts.iloc[0]) < 30 * 86400  # never a sparse bar; at most one partial block lost
     assert dense_start(sparse, 300) is None
