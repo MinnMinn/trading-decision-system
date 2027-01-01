@@ -98,7 +98,7 @@ Mối đe dọa: đặt nhầm lệnh tiền thật, lệnh trùng, lệnh khôn
 - [ ] PMS-15: Một phương pháp, nguồn dữ liệu hoặc lượt Claude bị lỗi không làm dừng phần còn lại; lỗi hiện trên trang; test_pms_15_isolation.
 - [ ] PMS-16: Hai bản vòng lặp không thể chạy cùng lúc; test_pms_16_single_instance.
 - [ ] PMS-17: Ý tưởng sai mẫu, trùng, hoặc vượt giới hạn mỗi giờ bị từ chối kèm lý do; ý tưởng hợp lệ được đếm là phép thử; test_pms_17_ideas.
-- [ ] PMS-18: Lượt chạy thật trên dữ liệu thật hoàn tất ít nhất một vòng qua tất cả các nhóm phương pháp bắt buộc và song song. (Verify: check — lệnh báo cáo trạng thái liệt kê từng nhóm với số phép thử lớn hơn 0)
+- [x] PMS-18: Lượt chạy thật trên dữ liệu thật hoàn tất ít nhất một vòng qua tất cả các nhóm phương pháp bắt buộc và song song. (Verify: check — lệnh báo cáo trạng thái liệt kê từng nhóm với số phép thử lớn hơn 0)
 
 **Lệnh giấy và demo**
 - [ ] PMS-19: Phương pháp ĐẠT tự chuyển sang lệnh giấy và demo, dùng cùng logic tín hiệu với backtest; test_pms_19_signal_parity.
@@ -107,19 +107,19 @@ Mối đe dọa: đặt nhầm lệnh tiền thật, lệnh trùng, lệnh khôn
 - [ ] PMS-22: Không vào lệnh mới trong 10 phút trước và sau tin mạnh liên quan; thiếu hoặc quá hạn lịch tin cũng chặn lệnh; test_pms_22_news.
 - [ ] PMS-23: Mất kết nối giữa lúc gửi lệnh rồi chạy lại không tạo lệnh thứ hai, và lệnh đang mở được đối chiếu với MT5; test_pms_23_idempotent_orders.
 - [ ] PMS-24: File STOP và lệnh đóng hết hoạt động như SEC-5; test_pms_24_stop.
-- [ ] PMS-25: Một lệnh thử trên FTMO-Demo được đặt với stop rồi đóng lại, sau khi chủ hệ thống đã đăng nhập. (Verify: manual — cần tài khoản demo do người tạo)
+- [x] PMS-25: Một lệnh thử trên FTMO-Demo được đặt với stop rồi đóng lại, sau khi chủ hệ thống đã đăng nhập. (Verify: manual — cần tài khoản demo do người tạo)
 - [ ] PMS-26: Phương pháp có kết quả giấy hoặc demo tệ hơn mức dự kiến đã ghi trước thì tự bị dừng và hiện lý do; test_pms_26_decay.
 
 **Trang theo dõi**
 - [ ] PMS-27: Trang trên máy phản ánh kết quả mới trong vòng 10 giây, và hiện "mất tín hiệu" khi vòng lặp ngừng quá 5 phút; test_pms_27_local_page.
-- [ ] PMS-28: Trang có trạng thái chung bằng một câu dễ hiểu, phễu phép thử, bảng xếp hạng, đường vốn, tỉ lệ pass theo từng quỹ, lệnh giấy/demo, biểu đồ giá có điểm vào, stop, target, và giải thích thuật ngữ bằng tiếng Việt. (Verify: check — chụp trang ở khổ máy tính và điện thoại, sáng và tối, không có lỗi console)
+- [x] PMS-28: Trang có trạng thái chung bằng một câu dễ hiểu, phễu phép thử, bảng xếp hạng, đường vốn, tỉ lệ pass theo từng quỹ, lệnh giấy/demo, biểu đồ giá có điểm vào, stop, target, và giải thích thuật ngữ bằng tiếng Việt. (Verify: check — chụp trang ở khổ máy tính và điện thoại, sáng và tối, không có lỗi console)
 - [ ] PMS-29: Kết quả backtest, lệnh giấy và demo luôn có nhãn riêng; phương pháp chưa đạt không bao giờ trông như đã đạt; test_pms_29_labels.
-- [ ] PMS-30: Trang Claude hiện cùng số liệu với trang trên máy tại lần cập nhật gần nhất, kèm giờ cập nhật, và cập nhật mỗi giờ khi có cửa sổ Claude Code mở. (Verify: check — so sánh bản dữ liệu của hai trang)
+- [x] PMS-30: Trang Claude hiện cùng số liệu với trang trên máy tại lần cập nhật gần nhất, kèm giờ cập nhật, và cập nhật mỗi giờ khi có cửa sổ Claude Code mở. (Verify: check — so sánh bản dữ liệu của hai trang)
 
 **Thay thế hệ thống cũ**
 - [ ] PMS-31: Sau khi xóa, không còn đường đặt lệnh cũ nào, không file nào còn trỏ tới phần đã xóa, và dữ liệu giá còn nguyên từng byte; test_pms_31_old_removed.
 - [ ] PMS-32: Một danh sách ngắn về phép thử cũ và giai đoạn dữ liệu đã bị xem được vòng lặp dùng để chặn việc gọi dữ liệu đó là niêm phong; test_pms_32_exposure.
-- [ ] PMS-33: Một lệnh gỡ tác vụ chạy nền và đưa máy về trạng thái trước khi cài; quay lại commit trước khôi phục được hệ thống cũ. (Verify: check — chạy gỡ rồi cài lại, liệt kê tác vụ)
+- [x] PMS-33: Một lệnh gỡ tác vụ chạy nền và đưa máy về trạng thái trước khi cài; quay lại commit trước khôi phục được hệ thống cũ. (Verify: check — chạy gỡ rồi cài lại, liệt kê tác vụ)
 
 ## Non-Goals
 - Tiền thật, tự mua bài thi, hoặc giao dịch trên tài khoản được cấp vốn. (added)
