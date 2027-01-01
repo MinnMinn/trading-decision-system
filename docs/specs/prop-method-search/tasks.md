@@ -184,8 +184,8 @@ Files: ops/install.ps1, ops/uninstall.ps1, tests/test_ops.py
 ## T23: Chạy thật một vòng
 Blocked by: T17, T22
 Covers: PMS-18, PMS-30
-- [ ] Mọi nhóm phương pháp có số phép thử lớn hơn 0 trên dữ liệu thật
-- [ ] Trang Claude khớp ảnh chụp của trang trên máy
+- [x] Mọi nhóm phương pháp có số phép thử lớn hơn 0 trên dữ liệu thật
+- [x] Trang Claude khớp ảnh chụp của trang trên máy
 Test: python -m propfinder status
 Files: propfinder/__main__.py, propfinder/web/publish.py
 

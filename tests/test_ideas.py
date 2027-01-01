@@ -119,3 +119,14 @@ def test_sec_6_the_prompt_holds_results_only(loop):
     assert "clock" in text and '"hour"' in text
     for private in ("D:\\", "C:\\", "/Users", "@gmail", "FTMO-Demo"):
         assert private not in text
+
+
+def test_a_failed_call_says_why(monkeypatch):
+    import subprocess
+
+    import propfinder.ideas as ideas
+    monkeypatch.setattr(ideas.shutil, "which", lambda name: "claude")
+    monkeypatch.setattr(ideas.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "Error: out of memory\n"))
+    with pytest.raises(RuntimeError, match="mã 1.*out of memory"):
+        ideas.ask("x")

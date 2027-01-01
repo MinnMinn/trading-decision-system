@@ -46,7 +46,8 @@ def ask(text):
     try:
         answer = json.loads(got.stdout)
     except ValueError:
-        raise RuntimeError(f"claude trả lời không đọc được (mã {got.returncode})") from None
+        said = " ".join((got.stderr or got.stdout).split())[:150]
+        raise RuntimeError(f"claude trả lời không đọc được (mã {got.returncode}): {said}") from None
     if answer.get("is_error") or "structured_output" not in answer:
         raise RuntimeError(f"claude báo lỗi: {str(answer.get('result') or answer.get('subtype'))[:150]}")
     return answer["structured_output"]["ideas"]
