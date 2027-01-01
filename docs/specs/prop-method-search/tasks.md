@@ -88,9 +88,9 @@ Files: propfinder/funds.py, tests/test_funds.py
 ## T12: Chỉ số và cửa ĐẠT
 Blocked by: T3, T11
 Covers: PMS-12, PMS-13
-- [ ] Thiếu một trong ba ngưỡng thì không có nhãn ĐẠT
-- [ ] Ngưỡng siết lên khi số lần thử tăng
-- [ ] Khoảng tin cậy có trong mọi kết quả
+- [x] Thiếu một trong ba ngưỡng thì không có nhãn ĐẠT
+- [x] Ngưỡng siết lên khi số lần thử tăng
+- [x] Khoảng tin cậy có trong mọi kết quả
 Test: python -m pytest tests/test_gate.py
 Files: propfinder/stats.py, propfinder/gate.py, tests/test_gate.py
 
