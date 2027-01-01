@@ -1,4 +1,5 @@
 """The background system: a supervisor and the programs it keeps alive."""
+import contextlib
 import json
 import logging
 import os
@@ -9,7 +10,7 @@ import time
 from pathlib import Path
 
 from .files import write_json
-from .lock import single_instance
+from .lock import AlreadyRunning, single_instance
 
 STATE = Path("data/state")
 DATA = Path("data/market")
@@ -190,9 +191,24 @@ class DailyPull(Child):
             self.next, self.process = now + 900, None
 
 
+@contextlib.contextmanager
+def _turn(path, patience=60):
+    """The lock, after giving a supervisor that is just being stopped time to leave."""
+    end = time.time() + patience
+    while True:
+        try:
+            with single_instance(path):
+                yield
+                return
+        except AlreadyRunning:
+            if time.time() >= end:
+                raise
+            time.sleep(0.5)
+
+
 def supervise(state, children=None, pause=1.0):
     state.mkdir(parents=True, exist_ok=True)
-    with single_instance(state / "run.lock"):
+    with _turn(state / "run.lock"):
         children = children or [*(Child(n, command(n), state / "logs") for n in ("search", "live", "web")), DailyPull(state)]
         try:
             while True:

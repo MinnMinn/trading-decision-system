@@ -149,3 +149,38 @@ def test_pms_25_demo_check_places_with_a_stop_and_closes(tmp_path):
     assert sent[0].stop < sent[0].entry and sent[-1] == "closed"
     trader.stop_file.touch()
     assert check(trader, said.append) == 1 and "STOP" in said[-1]
+
+
+def test_a_new_supervisor_waits_for_the_old_one_to_leave(tmp_path):
+    """Seen here: a reinstall started the new one a moment too early, it gave up, and nothing ran."""
+    import threading
+
+    from propfinder.lock import single_instance
+    began, release = threading.Event(), threading.Event()
+
+    class Stop(Exception):
+        pass
+
+    class Probe:
+        def look(self, now):
+            assert release.is_set()
+            began.set()
+            raise Stop
+
+        def stop(self):
+            pass
+
+    def second():
+        try:
+            run.supervise(tmp_path, [Probe()])
+        except Stop:
+            pass
+
+    with single_instance(tmp_path / "run.lock"):
+        t = threading.Thread(target=second)
+        t.start()
+        time.sleep(1)
+        assert t.is_alive()
+        release.set()
+    assert began.wait(5)
+    t.join()

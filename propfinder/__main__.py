@@ -30,7 +30,14 @@ def main(argv):
         run.leave_with_parent()
         run.PARTS[command](state)
     elif command == "run":
-        run.supervise(state)
+        state.mkdir(parents=True, exist_ok=True)
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                            filename=state / "run.log")  # the background task has no window to complain in
+        try:
+            run.supervise(state)
+        except Exception:
+            logging.exception("the supervisor ended")
+            raise
     elif command == "status":
         print(run.report(state, time.time()))
     elif command == "page":
