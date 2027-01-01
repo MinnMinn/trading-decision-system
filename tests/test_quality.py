@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from propfinder.data.quality import audit, usable
+from propfinder.data.quality import audit, dense_start, usable
 from propfinder.data.store import Store
 
 NOW = int(pd.Timestamp("2024-01-03T00:00:00Z").timestamp())
@@ -60,3 +60,10 @@ def test_pms_2_the_store_round_trips_across_years_and_overwrites_by_time(tmp_pat
     assert list(store.read("src", "EURUSD", "5m", end=cut).ts) == list(df.ts[:4])
     with pytest.raises(FileNotFoundError):
         store.read("src", "NOPE", "5m")
+
+
+def test_pms_2_history_too_sparse_to_be_intraday_is_cut(make_bars):
+    sparse = make_bars([1.0] * 300, start="2020-01-01T00:00:00Z", step=86400)
+    dense = make_bars([1.0] * 20000, start="2021-03-01T00:00:00Z")
+    assert dense_start(pd.concat([sparse, dense], ignore_index=True), 300) == int(dense.ts.iloc[0])
+    assert dense_start(sparse, 300) is None

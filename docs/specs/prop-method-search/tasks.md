@@ -18,7 +18,7 @@ Files: propfinder/data/store.py, propfinder/data/quality.py, tests/test_quality.
 ## T3: Nạp nến FTMO có sẵn kèm danh sách dữ liệu đã bị xem
 Blocked by: T2
 Covers: PMS-32
-- [ ] Giai đoạn đã bị xem không thể được gán là niêm phong
+- [x] Giai đoạn đã bị xem không thể được gán là niêm phong
 Test: python -m pytest tests/test_exposure.py
 Files: propfinder/data/legacy.py, propfinder/splits.py, tests/test_exposure.py
 

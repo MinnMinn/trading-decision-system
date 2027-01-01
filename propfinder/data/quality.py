@@ -48,3 +48,24 @@ def usable(df, step, now):
     """The bars a decision at `now` may rest on: closed, valid, unique, in order. Gaps stay gaps."""
     keep = df[(df.ts + step <= now) & ~_invalid(df)]
     return keep.drop_duplicates("ts", keep="last").sort_values("ts").reset_index(drop=True)
+
+
+def dense_start(df, step):
+    """First bar after which every 30-day block holds at least a quarter of a five-day week's bars, or None.
+
+    Some brokers pad years of daily candles into an intraday file; testing on those would be meaningless."""
+    ts = df.ts.to_numpy()
+    block = ts // (30 * 86400)
+    ids, first, count = np.unique(block, return_index=True, return_counts=True)
+    enough = count >= 0.25 * (30 * 86400 / step) * 5 / 7
+    enough[-1] = True  # the running block is still filling
+    sparse = np.flatnonzero(~enough)
+    i = sparse[-1] + 1 if len(sparse) else 0
+    if i >= len(ids) - 1 and not count[-1] >= 0.25 * (30 * 86400 / step) * 5 / 7:
+        return None
+    # A block may begin with leftover sparse bars: start at the first bar whose 200th successor is near.
+    j = int(first[i])
+    span = 200 * step * 5
+    while j + 200 < len(ts) and ts[j + 200] - ts[j] > span:
+        j += 1
+    return int(ts[j])
