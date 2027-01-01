@@ -81,7 +81,7 @@ Files: propfinder/methods/classic.py, propfinder/methods/library.py, tests/test_
 ## T11: Luật FTMO và The5ers
 Blocked by: T7
 Covers: PMS-11
-- [ ] Mọi luật trong bảng của spec đúng tại ranh giới, tính cả lỗ treo
+- [x] Mọi luật trong bảng của spec đúng tại ranh giới, tính cả lỗ treo
 Test: python -m pytest tests/test_funds.py
 Files: propfinder/funds.py, tests/test_funds.py
 
