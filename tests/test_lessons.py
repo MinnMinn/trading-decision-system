@@ -23,7 +23,7 @@ def spec(**more):
     ("asia_range", "20:00", True), ("asia_range", "23:55", True), ("asia_range", "00:00", False),
     ("macro", "09:50", True), ("macro", "10:05", True), ("macro", "10:10", False), ("macro", "09:30", False),
     ("macro", "15:30", True), ("london_open", "02:00", True), ("london_open", "05:00", False)])
-def test_killzones_follow_the_new_york_clock(name, clock, inside):
+def test_pms_39_killzones_follow_the_new_york_clock(name, clock, inside):
     h, m = clock.split(":")
     assert bool(in_windows(np.array([int(h) * 60 + int(m)]), name)[0]) is inside
 
@@ -71,7 +71,7 @@ def test_the_search_learns_but_never_stops_exploring(tmp_path):
     assert 0.35 < share < 0.75
 
 
-def test_a_losing_context_leads_to_a_corrected_trial(tmp_path):
+def test_pms_40_a_losing_context_leads_to_a_corrected_trial(tmp_path):
     loop = Loop(lambda: World(1), tmp_path, workers=1)
     loop.starters, s = [], spec()
     zones = {"ny_am": [200, 60.0], "ny_lunch": [180, -90.0]}
@@ -102,7 +102,7 @@ def test_trials_carry_their_review_and_the_page_and_claude_see_the_hours(tmp_pat
     assert "london_close" in prompt(Searching).split("time window")[1]
 
 
-def test_most_new_methods_aim_for_three_times_the_risk_or_more(tmp_path):
+def test_pms_42_most_new_methods_aim_for_three_times_the_risk_or_more(tmp_path):
     """Asked for by the owner on 2027-01-01. The rest keeps other targets, so that the preference can be checked."""
     loop = Loop(lambda: World(1), tmp_path, workers=1)
     loop.starters = []

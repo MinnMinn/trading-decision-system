@@ -1,5 +1,5 @@
 ---
-status: integrated
+status: learned
 key: PMS
 branch: feat/prop-method-search
 security: required

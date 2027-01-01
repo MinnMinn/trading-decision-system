@@ -48,7 +48,7 @@ def test_a_trial_records_the_partners_prices_and_reads_none_past_the_layer():
     assert max(end for _, end in asked) == world.layers.discovery[1]
 
 
-def test_live_signals_equal_the_backtest_and_wait_for_the_partner():
+def test_pms_41_live_signals_equal_the_backtest_and_wait_for_the_partner():
     world = World(3, days=(60, 30, 30))
     s = spec()
     from propfinder.methods import library

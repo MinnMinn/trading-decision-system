@@ -13,6 +13,14 @@ Một vòng lặp chạy nền liên tục tìm, kiểm chứng và xếp hạng
 - Claude đề xuất ý tưởng mới mỗi giờ, chỉ ghép từ các khối đã kiểm tra, tính vào số lần thử.
 - Chủ hệ thống tự tạo và đăng nhập tài khoản FTMO-Demo mới, và tự đăng nhập GitHub CLI.
 
+**Quyết định bổ sung sau khi dùng thử (2027-01-01)**
+- Tìm không ngừng cho tới khi có ít nhất 5 setup lãi ổn định trong thời gian dài. Có thể mất nhiều tuần hoặc không bao giờ đạt.
+- Chuẩn "Ổn định": có lãi sau phí ở cả ba lớp dữ liệu, có lãi ở ít nhất 70% số năm, qua ngưỡng may rủi, và là setup thật sự khác nhau. Setup ổn định chỉ chạy giấy và ghép bộ; chỉ ĐẠT mới được đặt lệnh demo.
+- Khung giờ là một tiêu chí: dùng các killzone và macro ICT. Vòng lặp học từ phép thử lỗ.
+- Thêm SMT, iFVG và breaker block. Ưu tiên target từ 3R trở lên.
+- Ba setup footprint (hấp thụ, mất cân bằng chồng lớp, bẫy) tạm thời không đặt lệnh demo.
+- Siết cách tính may rủi: trả giá cho ít ngày giao dịch và cho kiểu thắng nhỏ nhiều lần, thua lớn hiếm khi.
+
 **Giao diện sử dụng**
 
 | Giao diện | Nguồn hợp đồng |
@@ -39,10 +47,15 @@ Một vòng lặp chạy nền liên tục tìm, kiểm chứng và xếp hạng
 - Assumption: khi nguồn không thống nhất thì dùng luật chặt hơn: High Stakes 4%, Pro Growth chạm 3% là trượt, có yêu cầu 3 ngày lãi. (added)
 
 **Điều đã biết từ nghiên cứu cũ**
-- 177 phép thử đăng ký trước: còn sống là xu hướng trong ngày của vàng, bạc và một lợi thế rất mỏng trên FVG (vàng, US500). Bộ tốt nhất được cấp vốn trong 4 tháng khoảng 13-36% số lần thử.
+- 216 phép thử đăng ký trước: còn sống là xu hướng trong ngày của vàng, bạc và một lợi thế rất mỏng trên FVG (vàng, US500). Bộ tốt nhất được cấp vốn trong 4 tháng khoảng 13-36% số lần thử.
 - Wyckoff bản cũ lỗ trước phí; ICT bản cũ mỏng và quá ít lệnh. Footprint thật và forex chưa từng được thử.
 - Dữ liệu chỉ số và kim loại tới 2026-09-28 đã bị xem, nên không còn dùng để xác nhận được.
-- Assumption: tin tức quá khứ không có nguồn đầy đủ, nên backtest không lọc tin; lệnh giấy và demo thì có. Chênh lệch này được hiển thị. (added)
+- Assumption: tin tức quá khứ không có nguồn đầy đủ, nên backtest và lệnh giấy không lọc tin; chỉ lệnh demo có. Chênh lệch này được hiển thị. (added)
+- Assumption: setup là một mẫu hình trên một nhóm mã; đổi khung thời gian, stop, target hay bộ lọc chỉ tạo ra phiên bản khác của cùng setup. (added)
+- Assumption: cần ít nhất 5 năm đủ lệnh; năm dưới 10 lệnh không bao giờ tính là năm thắng, nhưng lỗ thì vẫn tính là năm thua. (added)
+- Assumption: mỗi setup được nhìn lớp xác nhận tối đa 2 lần; hai setup có kết quả ngày tương quan từ 0,5 bị coi là một. (added)
+- Assumption: khoảng 70% phép thử mới nhắm từ 3R; phần còn lại tự do để so sánh. (added)
+- Assumption: nhãn Ổn định có phần may rủi riêng 5% cho mọi lần mở, tách khỏi phần của ĐẠT; mỗi lần mở làm lần sau khó hơn. (added)
 - Assumption: mỗi giờ Claude đề xuất tối đa 3 ý tưởng, và bỏ qua lượt khi hàng đợi chưa chạy xong. (added)
 - Assumption: máy để bật và chủ hệ thống đang đăng nhập Windows; máy tắt thì vòng lặp dừng và tự tiếp tục khi bật lại. (added)
 
@@ -51,6 +64,8 @@ Một vòng lặp chạy nền liên tục tìm, kiểm chứng và xếp hạng
 - **Không dùng tương lai:** quyết định chỉ dùng dữ liệu đã có tại thời điểm đó.
 - **Ba lớp dữ liệu** theo thời gian: khám phá, xác nhận, niêm phong. Mỗi phương pháp được mở lớp niêm phong đúng một lần. Dữ liệu đã bị xem không được gọi là niêm phong. (added)
 - **Thử nhiều thì chuẩn tăng:** mọi phép thử đều bị đếm, kể cả phép thử hỏng, và ngưỡng xác nhận siết theo số lần thử. (added)
+- **Học chỉ trên lớp khám phá:** kết quả của lớp xác nhận và niêm phong không bao giờ dẫn đường cho việc tìm. Bản sửa là một phép thử mới và được đếm. (added)
+- **Đổi cách tính may rủi thì không so sánh kết quả cũ với mới:** kết quả vòng 1 cũ được xét lại theo luật mới, sổ giữ nguyên. (added)
 - **Chi phí thật:** spread, hoa hồng, swap, trượt giá; khi giá chạm cả stop và target trong một nến thì tính là stop.
 - Rủi ro mô phỏng mỗi lệnh từ 0,25% tới 1%.
 - Nhóm phương pháp bắt buộc: ICT, Wyckoff, Footprint. Nhóm chạy song song: xu hướng, phá vỡ, hồi về trung bình, theo phiên. Có cả scalping và trong ngày. Một phương pháp chỉ cần tốt trên phạm vi nó khai báo. (added)
@@ -109,6 +124,19 @@ Mối đe dọa: đặt nhầm lệnh tiền thật, lệnh trùng, lệnh khôn
 - [x] PMS-24: File STOP và lệnh đóng hết hoạt động như SEC-5; test_pms_24_stop.
 - [x] PMS-25: Một lệnh thử trên FTMO-Demo được đặt với stop rồi đóng lại, sau khi chủ hệ thống đã đăng nhập. (Verify: manual — cần tài khoản demo do người tạo)
 - [x] PMS-26: Phương pháp có kết quả giấy hoặc demo tệ hơn mức dự kiến đã ghi trước thì tự bị dừng và hiện lý do; test_pms_26_decay.
+
+**Setup ổn định**
+- [ ] PMS-34: Setup chỉ được gọi là ổn định khi đủ mọi điều kiện của chuẩn; thiếu một điều thì không; test_pms_34_a_setup_is_steady.
+- [ ] PMS-35: Phần may rủi cho nhãn Ổn định chỉ giảm dần và không làm ĐẠT dễ hơn; test_pms_35_luck_allowed.
+- [ ] PMS-36: Hai bản gần giống nhau không bao giờ được đếm thành hai setup; test_pms_36_the_same_setup.
+- [ ] PMS-37: Mỗi setup được nhìn lớp xác nhận không quá 2 lần; test_pms_37_few_looks.
+- [ ] PMS-38: Lợi thế thật được nhận ra là ổn định, và việc tìm không dừng lại; test_pms_38_the_goal.
+- [ ] PMS-39: Killzone theo đúng giờ New York, cả mùa hè và mùa đông; test_pms_39_killzones.
+- [ ] PMS-40: Phép thử lỗ ở một khung giờ hoặc chiều lệnh dẫn tới một phép thử đã sửa; test_pms_40_corrected_trial.
+- [ ] PMS-41: SMT đọc đúng mã đi cặp, tín hiệu trực tiếp khớp backtest, và thiếu nến của mã đó thì không vào lệnh; test_pms_41_partner.
+- [ ] PMS-42: Đa số phương pháp mới nhắm từ 3R; test_pms_42_three_times_the_risk.
+- [ ] PMS-43: Trong trò chơi công bằng, tỉ lệ qua ngưỡng nhờ may không vượt 1,15 lần mức cho phép ở các ca đã kiểm (20, 60, 150 ngày; R:R từ 0,2 tới 4); test_pms_43_edge_p_is_honest.
+- [ ] PMS-44: Kết quả vòng 1 cũ được xét lại theo luật may rủi hiện tại mà không sửa sổ; test_pms_44_judged_again.
 
 **Trang theo dõi**
 - [x] PMS-27: Trang trên máy phản ánh kết quả mới trong vòng 10 giây, và hiện "mất tín hiệu" khi vòng lặp ngừng quá 5 phút; test_pms_27_local_page.

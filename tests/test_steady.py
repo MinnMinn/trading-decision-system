@@ -22,7 +22,7 @@ def spec(hour=10, symbol="EURUSD", **more):
                            "stop": {"kind": "atr"}, "target": {"kind": "rr"}} | more)
 
 
-def test_a_setup_is_steady_only_when_everything_holds():
+def test_pms_34_a_setup_is_steady_only_when_everything_holds():
     assert gate.steady(LAYERS, GOOD, SEALED, 0.03) == ()
     assert "niêm phong" in gate.steady(LAYERS | {"sealed": -0.01}, GOOD, SEALED, 0.03)[0]
     assert "may rủi" in gate.steady(LAYERS, GOOD, SEALED | {"p": 0.04}, 0.03)[0]
@@ -40,7 +40,7 @@ def test_years_add_up():
     assert years(t) == [[2019, 1, 1.0], [2020, 2, 2.0]]
 
 
-def test_luck_allowed_for_steady_setups_only_shrinks_and_is_apart_from_the_fund_label(tmp_path):
+def test_pms_35_luck_allowed_for_steady_setups_only_shrinks_and_is_apart_from_the_fund_label(tmp_path):
     book = Ledger(tmp_path / "l.jsonl")
     for i in "abc":
         book.open_sealed(i, [i], fund=False, steady=True)
@@ -98,7 +98,7 @@ def test_a_lucky_peak_among_losing_versions_is_not_confirmed(patient):
     assert not patient.asked
 
 
-def test_a_setup_gets_few_looks_at_confirmation_data(patient):
+def test_pms_37_a_setup_gets_few_looks_at_confirmation_data(patient):
     for s in variants(DEPTH * 4 * MAX_LOOKS):
         record(patient, s, 0.01, 0.1)
         patient.ripen()
@@ -117,7 +117,7 @@ def test_known_setups_are_not_searched_again_until_everything_was_covered(tmp_pa
     assert most <= 6  # wide first: no setup without promise gets more than its share
 
 
-def test_the_goal_is_reached_by_a_real_edge_and_never_ends_the_search(tmp_path, monkeypatch):
+def test_pms_38_the_goal_is_reached_by_a_real_edge_and_never_ends_the_search(tmp_path, monkeypatch):
     monkeypatch.setattr(gate, "MIN_YEARS", 2)
     pipe = Pipeline(World(1, edge=2e-4), Ledger(tmp_path / "l.jsonl"), tmp_path)
     pipe.run(spec())
@@ -168,7 +168,7 @@ def test_copies_are_recognised_when_their_histories_only_overlap_partly():
     assert correlation(days(0, 302, pattern), days(300, 400, pattern)) == 0.0  # two days say nothing
 
 
-def test_the_same_setup_is_never_counted_twice(patient):
+def test_pms_36_the_same_setup_is_never_counted_twice(patient):
     one, two = (record(patient, s, 0.01, 0.1) for s in variants(2))
     for i in (one, two):
         patient._save(i, "confirmation", days(0, 2500, [1.0, -0.2]))
@@ -223,3 +223,32 @@ def test_after_a_restart_the_best_confirmed_setups_are_judged_first(patient):
     patient._maybe_open = lambda i, *rest: asked.append(i)
     patient.retry_waiting()
     assert asked == ids[::-1]
+
+
+def test_pms_44_an_old_pass_is_judged_again_by_the_rule_of_today(patient, tmp_path):
+    id_ = record(patient, spec(), 0.001, 0.1)  # the ledger says p = 0.001
+    day = 1_500_000_000 + 86400 * np.arange(200)
+    lucky = pd.DataFrame({"entry_ts": day, "exit_ts": day + 60, "r": np.where(np.arange(200) % 2, 1.0, -0.98)})
+    patient._save(id_, "discovery", lucky)
+    again = Pipeline(patient.market, patient.ledger, tmp_path, patient=True)
+    assert id_ not in again.clusters[cluster(spec())]["passes"]
+    patient._save(id_, "discovery", lucky.assign(r=np.where(np.arange(200) % 2, 1.0, -0.5)))
+    again = Pipeline(patient.market, patient.ledger, tmp_path, patient=True)
+    assert id_ in again.clusters[cluster(spec())]["passes"]
+
+
+@pytest.mark.parametrize("damage", [lambda f: f.write_text('{"entry_ts":{"0":15'), lambda f: f.unlink()])
+def test_a_pass_whose_trades_are_lost_is_dropped_and_the_program_still_starts(patient, tmp_path, damage):
+    id_ = record(patient, spec(), 0.001, 0.1)
+    damage(patient.folder / f"{id_}.discovery.json")
+    again = Pipeline(patient.market, patient.ledger, tmp_path, patient=True)
+    assert id_ not in again.clusters[cluster(spec())]["passes"]
+
+
+def test_trades_are_on_disk_before_the_ledger_says_they_passed(patient, monkeypatch):
+    def full_disk(*_):
+        raise OSError("disk full")
+    monkeypatch.setattr(patient, "_save", full_disk)
+    with pytest.raises(OSError):
+        record(patient, spec(), 0.001, 0.1)
+    assert patient.ledger.trials == 0
