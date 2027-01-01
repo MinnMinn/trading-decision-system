@@ -9,9 +9,9 @@ COLUMNS = ["ts", "open", "high", "low", "close", "volume", "spread", "buy", "sel
 STEP = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400}
 
 
-def frame(df):
-    """Conform to COLUMNS. `spread` is in price units; `buy`/`sell` are aggressor volumes, NaN where unknown."""
-    out = df.reindex(columns=COLUMNS).astype({c: "float64" for c in COLUMNS[1:]})
+def frame(df, columns=COLUMNS):
+    """Conform to `columns`. `spread` is in price units; `buy`/`sell` are aggressor volumes, NaN where unknown."""
+    out = df.reindex(columns=columns).astype({c: "float64" for c in columns[1:]})
     return out.astype({"ts": "int64"})
 
 
@@ -28,15 +28,16 @@ def save_array(path, df):
 
 
 class Store:
-    def __init__(self, root):
-        self.root = Path(root)
+    def __init__(self, root, columns=COLUMNS):
+        self.root, self.columns = Path(root), columns
+        self.base = self.root / ("bars" if columns is COLUMNS else "footprints")
 
     def folder(self, source, symbol, tf):
-        return self.root / "bars" / source / symbol / tf
+        return self.base / source / symbol / tf
 
     def write(self, source, symbol, tf, df):
         """Merge by time; a later write of the same bar wins, so repeating an import changes nothing."""
-        df = frame(df)
+        df = frame(df, self.columns)
         folder = self.folder(source, symbol, tf)
         folder.mkdir(parents=True, exist_ok=True)
         years = df.ts.to_numpy().astype("datetime64[s]").astype("datetime64[Y]").astype(int) + 1970
@@ -61,5 +62,5 @@ class Store:
         return df.reset_index(drop=True)
 
     def symbols(self, source):
-        base = self.root / "bars" / source
+        base = self.base / source
         return sorted(p.name for p in base.iterdir()) if base.exists() else []

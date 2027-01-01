@@ -41,8 +41,8 @@ Files: propfinder/data/mt5.py, tests/test_mt5_data.py
 ## T6: Footprint từ tick thật
 Blocked by: T4
 Covers: PMS-3
-- [ ] Tổng mua và bán khớp tick gốc
-- [ ] Nguồn không có phía mua/bán bị từ chối
+- [x] Tổng mua và bán khớp tick gốc
+- [x] Nguồn không có phía mua/bán bị từ chối
 Test: python -m pytest tests/test_footprint.py
 Files: propfinder/footprint.py, tests/test_footprint.py
 
