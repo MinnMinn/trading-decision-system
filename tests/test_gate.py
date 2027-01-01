@@ -1,4 +1,4 @@
-from math import comb
+from math import comb, erfc
 
 import numpy as np
 import pandas as pd
@@ -53,15 +53,33 @@ def test_t_tail_matches_the_printed_tables(t, df, p):
 
 @pytest.mark.parametrize("rr", [0.2, 0.5, 1.0, 4.0])
 @pytest.mark.parametrize("days", [20, 60, 150])
-def test_pms_43_edge_p_is_honest_about_few_days_and_small_targets(rr, days):
+@pytest.mark.parametrize("allowed", [0.02, 0.0076])  # the bar of discovery, and of the second sealed opening
+def test_pms_43_edge_p_is_honest_about_few_days_and_small_targets(rr, days, allowed):
     """A fair game, one trade a day, every possible number of wins with its exact probability: luck may not pass
     more often than allowed. Many small wins and a rare big loss look better than they are."""
-    win, allowed, real = 1 / (1 + rr), 0.0076, 0.0
+    win, real = 1 / (1 + rr), 0.0
     t = pd.DataFrame({"entry_ts": T0 + 86400 * np.arange(days)})
     for k in range(1, days):
         if edge_p(t.assign(r=np.where(np.arange(days) < k, rr, -1.0))) <= allowed:
             real += comb(days, k) * win**k * (1 - win) ** (days - k)
     assert real <= 1.15 * allowed
+
+
+def test_edge_p_is_honest_when_the_trades_of_a_day_win_and_lose_together():
+    rng = np.random.default_rng(3)
+    day = np.repeat(np.arange(40), 4)
+    t = pd.DataFrame({"entry_ts": T0 + 86400 * day})
+    p = np.array([edge_p(t.assign(r=np.where(rng.random(40) < 1 / 1.3, 0.3, -1.0)[day])) for _ in range(4000)])
+    assert (p <= 0.02).mean() <= 1.3 * 0.02
+
+
+def test_edge_p_is_never_easier_than_the_plain_normal_tail():
+    """Small wins and one huge loss: the correction must not turn round far out in the tail."""
+    for days, loss in ((1000, 100.0), (3000, 218.0)):
+        r = np.full(days, 1.0)
+        r[0] = -loss
+        se = r.std(ddof=1) / days**0.5
+        assert edge_p(pd.DataFrame({"entry_ts": T0 + 86400 * np.arange(days), "r": r})) >= erfc(r.mean() / se / 2**0.5) / 2
 
 
 def test_pms_12_pass_gate_bar_rises_with_every_trial():

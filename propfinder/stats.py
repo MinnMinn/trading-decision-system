@@ -55,9 +55,9 @@ def edge_p(trades):
     if se == 0:
         return 1.0
     n = int(n)
-    skew = min(0.0, (centred**3).mean() / (centred**2).mean() ** 1.5 * ((n - 1) / n) ** 1.5)
+    skew = min(0.0, (centred**3).mean() / (centred**2).mean() ** 1.5)
     u = trades.r.mean() / se / math.sqrt(n)
-    u += skew * u * u / 3 + skew * skew * u**3 / 27 + skew / (6 * n)
+    u += min(0.0, skew * u * u / 3 + skew * skew * u**3 / 27 + skew / (6 * n))
     return float(t_tail(u * math.sqrt(n), n - 1))
 
 

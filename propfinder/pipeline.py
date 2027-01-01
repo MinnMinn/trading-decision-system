@@ -1,4 +1,5 @@
 """Discovery, confirmation, sealed: one method at a time, every step written to the ledger before the next begins."""
+import logging
 import math
 import subprocess
 from functools import lru_cache
@@ -9,6 +10,7 @@ import pandas as pd
 
 from . import gate
 from .book import assemble, best_plan, book_id, correlation, merge
+from .files import replace
 from .funds import PROGRAMS, challenge
 from .lessons import Memory, review
 from .methods import library
@@ -16,6 +18,7 @@ from .methods.library import GRAMMAR
 from .stats import edge_p, metrics, years
 from .workers import attempt
 
+log = logging.getLogger(__name__)
 MIN_DISCOVERY, MIN_CONFIRM = 150, 40
 DISCOVERY_P = 0.02
 DEPTH = 24  # versions of a setup that are tried before its best one is confirmed
@@ -159,11 +162,16 @@ class Pipeline:
             c["near"] = sorted([*c["near"], (m["p"], data["id"], data["spec"], data.get("review"))], key=lambda x: x[:2])[:5]
 
     def _judge_again(self):
-        """Passes recorded under an earlier, easier rule compete by the rule of today. The ledger keeps what it says."""
+        """Passes recorded under an earlier, easier rule compete by the rule of today. The ledger keeps what it says.
+
+        One whose trades cannot be read any more is out: nothing can be said about it."""
         for c in self.clusters.values():
             for id_ in list(c["passes"]):
-                if (self.folder / f"{id_}.discovery.json").exists():
+                try:
                     c["passes"][id_] = edge_p(self.trades(id_, "discovery"))
+                except (OSError, ValueError, AttributeError) as e:
+                    log.warning("the discovery trades of %s cannot be read: %s", id_, e)
+                    c["passes"][id_] = 1.0
                 if c["passes"][id_] > DISCOVERY_P:
                     del c["passes"][id_]
 
@@ -215,12 +223,13 @@ class Pipeline:
         id_ = result["id"]
         if id_ in self.known:
             return
+        if result["passed"]:
+            self._save(id_, "discovery", trades)
         self.ledger.add("trial", result)
         self.known.add(id_)
         self._note(result)
         if result["passed"]:
             self.specs[id_] = result["spec"]
-            self._save(id_, "discovery", trades)
             if not self.patient:
                 self.confirm(id_)
 
@@ -391,7 +400,10 @@ class Pipeline:
                 self._maybe_open(id_, members, plan)
 
     def _save(self, id_, layer, trades):
-        trades.to_json(self.folder / f"{id_}.{layer}.json", orient="columns", double_precision=10)
+        path = self.folder / f"{id_}.{layer}.json"
+        tmp = path.with_suffix(".tmp")
+        trades.to_json(tmp, orient="columns", double_precision=10)
+        replace(tmp, path)
 
     def trades(self, id_, layer):
         return pd.read_json(self.folder / f"{id_}.{layer}.json", orient="columns")
