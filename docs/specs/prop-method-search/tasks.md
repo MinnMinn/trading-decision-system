@@ -73,8 +73,8 @@ Files: propfinder/methods/ict.py, propfinder/methods/wyckoff.py, propfinder/meth
 ## T10: Nhóm xu hướng, phá vỡ, hồi về trung bình, theo phiên
 Blocked by: T8
 Covers: PMS-4
-- [ ] Mỗi khối tín hiệu tìm đúng mẫu hình dựng sẵn
-- [ ] Đổi dữ liệu tương lai không làm đổi tín hiệu cũ
+- [x] Mỗi khối tín hiệu tìm đúng mẫu hình dựng sẵn
+- [x] Đổi dữ liệu tương lai không làm đổi tín hiệu cũ
 Test: python -m pytest tests/test_methods_parallel.py
 Files: propfinder/methods/classic.py, propfinder/methods/library.py, tests/test_methods_parallel.py
 
