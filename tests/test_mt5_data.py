@@ -90,3 +90,14 @@ def test_pms_1_data_normalized_hourly_spread_from_ticks():
     assert hourly[1] == pytest.approx(3e-4)
     assert np.isfinite(hourly).all()  # an hour never seen takes the worst hour
     assert hourly[5] == pytest.approx(hourly[:2].max())
+
+
+def test_pms_1_data_normalized_history_still_loading_is_asked_again(tmp_path):
+    class Slow(FakeTerminal):
+        def copy_rates_range(self, *a):
+            got = super().copy_rates_range(*a)
+            return None if len(self.asked) < 3 else got
+
+    t = Slow()
+    assert mt5.pull_bars(t, Store(tmp_path), "EURUSD", 2022, 2023, np.full(24, 1e-4), price=1.15, wait=0) == 20
+    assert t.asked[0][0].year == 2023  # the terminal loads backwards from today, so the newest year is asked first

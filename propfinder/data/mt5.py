@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import logging
+import time
 from pathlib import Path
 
 import numpy as np
@@ -89,13 +90,17 @@ def measure_spread(terminal, symbol, days=20):
     return hourly_spread(ticks), float(np.median(ticks["bid"]))
 
 
-def pull_bars(terminal, store, symbol, first_year, last_year, hourly, price):
+def pull_bars(terminal, store, symbol, first_year, last_year, hourly, price, wait=10):
     """Store 5-minute bid bars year by year. The bar's own spread field is the lowest of the bar and was recorded
     inconsistently over the years, so the measured hourly spread is used, scaled with price."""
     name, total = _select(terminal, symbol), 0
-    for year in range(first_year, last_year + 1):
-        rates = terminal.copy_rates_range(name, terminal.TIMEFRAME_M5, dt.datetime(year, 1, 1, tzinfo=dt.UTC),
-                                          dt.datetime(year, 12, 31, 23, 59, tzinfo=dt.UTC))
+    for year in range(last_year, first_year - 1, -1):
+        for _ in range(12):  # the terminal answers 'call failed' while it is still loading older history
+            rates = terminal.copy_rates_range(name, terminal.TIMEFRAME_M5, dt.datetime(year, 1, 1, tzinfo=dt.UTC),
+                                              dt.datetime(year, 12, 31, 23, 59, tzinfo=dt.UTC))
+            if rates is not None:
+                break
+            time.sleep(wait)
         if rates is None or not len(rates):
             log.warning("%s %d: no bars (%s)", symbol, year, terminal.last_error())
             continue
