@@ -25,16 +25,16 @@ Files: propfinder/data/legacy.py, propfinder/splits.py, tests/test_exposure.py
 ## T4: Nạp tick Dukascopy và Binance
 Blocked by: T2
 Covers: PMS-1
-- [ ] Tải lại cùng một ngày không tạo bản trùng
-- [ ] File sai định dạng hoặc quá cỡ bị từ chối
+- [x] Tải lại cùng một ngày không tạo bản trùng
+- [x] File sai định dạng hoặc quá cỡ bị từ chối
 Test: python -m pytest tests/test_sources.py
 Files: propfinder/data/dukascopy.py, propfinder/data/binance.py, tests/test_sources.py
 
 ## T5: Nạp giá, spread, swap từ MT5
 Blocked by: T2
 Covers: PMS-1
-- [ ] Giờ máy chủ đổi đúng sang UTC qua các lần đổi giờ mùa
-- [ ] Không có số tài khoản trong log
+- [x] Giờ máy chủ đổi đúng sang UTC qua các lần đổi giờ mùa
+- [x] Không có số tài khoản trong log
 Test: python -m pytest tests/test_mt5_data.py
 Files: propfinder/data/mt5.py, tests/test_mt5_data.py
 
