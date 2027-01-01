@@ -132,9 +132,9 @@ Files: propfinder/web/snapshot.py, propfinder/web/server.py, propfinder/web/inde
 ## T17: Ý tưởng của Claude mỗi giờ
 Blocked by: T15
 Covers: PMS-17
-- [ ] Ý tưởng trùng hoặc vượt 3 mỗi giờ bị từ chối
-- [ ] Ý tưởng hợp lệ được đếm là phép thử
-- [ ] Claude được gọi không kèm công cụ nào
+- [x] Ý tưởng trùng hoặc vượt 3 mỗi giờ bị từ chối
+- [x] Ý tưởng hợp lệ được đếm là phép thử
+- [x] Claude được gọi không kèm công cụ nào
 Test: python -m pytest tests/test_ideas.py
 Files: propfinder/ideas.py, tests/test_ideas.py
 
