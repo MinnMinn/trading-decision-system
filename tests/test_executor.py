@@ -340,3 +340,10 @@ def test_pms_22_news_is_judged_by_the_clock_not_by_the_bar(rig):
     rig.news.refuse = lambda symbol, now: asked.append(now)
     rig.x.submit(wish(), 0.005, T, T + 20)
     assert asked == [T + 20]
+
+
+def test_a_late_signal_leaves_the_resting_order_alone(rig):
+    rig.x.submit(wish(limit=1.0990, expires=T + 9000), 0.005, T)
+    assert len(rig.t.pend) == 1
+    rig.x.submit(wish(limit=1.0980, expires=T + 9000), 0.005, T + 300, T + 400)
+    assert len(rig.t.pend) == 1

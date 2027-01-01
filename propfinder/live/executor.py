@@ -104,14 +104,14 @@ class Executor:
             return
         same = [r for r in self.book.values() if (r["method"], r["symbol"]) == (wish.method, wish.symbol)]
         try:
+            if clock - now > LATE:
+                raise Refused("tín hiệu đến muộn, giá đã cũ")
             for h in self.broker.resting():
                 if h.key in {r["key"] for r in same}:  # the newer signal replaces the resting order
                     self.broker.cancel(h)
                     self._note("cancelled", h.key, now, reason="có tín hiệu mới hơn")
             if any(r["state"] in _LIVE for r in same):
                 return
-            if clock - now > LATE:
-                raise Refused("tín hiệu đến muộn, giá đã cũ")
             order, target, limit = self._build(wish, risk, clock)
         except (Refused, Unclear, RuntimeError) as e:
             self._note("refused", reason=str(e)[:200], **d)

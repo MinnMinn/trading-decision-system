@@ -212,3 +212,19 @@ def test_methods_that_need_trades_inside_bars_are_a_day_late_and_send_no_orders(
     ledger.add("sealed_result", {"id": id_, "label": "ĐẠT"})
     got = follow_list(pipe)[0]
     assert got["late"] is late and got["demo"] is not late
+
+
+def test_pms_15_isolation_bad_prices_or_journal_rows_do_not_stop_the_care_for_positions(tmp_path):
+    class Broken(Moving):
+        def series(self, symbol, end):
+            if symbol == "GBPUSD":
+                raise OSError("unreadable file")
+            return super().series(symbol, end)
+
+    follow(tmp_path)
+    ex = Recorder()
+    ex.done = [{"method": ID, "symbol": "GBPUSD", "state": "open", "decided": 0},
+               {"method": ID, "symbol": "EURUSD", "state": "closed", "decided": 2**40}]  # a closed row without a result
+    runner = Runner(tmp_path, Broken(2, days=(60, 30, 30), edge=1e-4), ex)
+    run_days(runner, 1)
+    assert ex.watched == 288 and ex.seen == {"EURUSD"}

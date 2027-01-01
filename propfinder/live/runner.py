@@ -66,9 +66,10 @@ class Runner:
         return [f for f in self.plan if f["demo"] and f["id"] in active]
 
     def _bars(self):
-        return {s: self.market.series(s, self.bar).bars.iloc[-3000:]
-                for s in {s for f in self._demo() for spec in f["specs"] for s in spec["universe"]}
-                | symbols_in_use(self.executor.trades())}
+        wanted = {s for f in self._demo() for spec in f["specs"] for s in spec["universe"]}
+        got = {s: self._guard(s, lambda s=s: self.market.series(s, self.bar).bars.iloc[-3000:])
+               for s in wanted | symbols_in_use(self.executor.trades())}
+        return {s: bars for s, bars in got.items() if bars is not None}
 
     def _new_bar(self, closed, clock):
         self._guard("Danh sách theo dõi", self._read_plan)
@@ -101,8 +102,9 @@ class Runner:
         self._guard("Lệnh giấy", lambda: self.paper.update(closed))
         for f in self.plan:
             if f["id"] in self.paper.active():
-                for source, trades in (("Lệnh giấy", self.paper.closed(f["id"])), ("Lệnh demo", self._demo_closed(f))):
-                    reason = self._guard(f["id"], lambda t=trades, e=f["expected"]: judge(t, e))
+                for source, trades in (("Lệnh giấy", lambda f: self.paper.closed(f["id"])),
+                                       ("Lệnh demo", self._demo_closed)):
+                    reason = self._guard(f["id"], lambda t=trades, f=f: judge(t(f), f["expected"]))
                     if reason:
                         self.paper.stop(f["id"], f"{source}: {reason}", closed)
                         break
