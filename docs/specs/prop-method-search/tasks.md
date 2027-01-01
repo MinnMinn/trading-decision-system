@@ -114,8 +114,8 @@ Files: propfinder/pipeline.py, propfinder/book.py, tests/test_pipeline.py
 ## T15: Vòng lặp tự tiếp tục
 Blocked by: T14
 Covers: PMS-14, PMS-15
-- [ ] Tắt đột ngột rồi bật lại không mất kết quả
-- [ ] Một phương pháp lỗi không làm dừng vòng lặp
+- [x] Tắt đột ngột rồi bật lại không mất kết quả
+- [x] Một phương pháp lỗi không làm dừng vòng lặp
 Test: python -m pytest tests/test_loop.py
 Files: propfinder/loop.py, tests/test_loop.py
 

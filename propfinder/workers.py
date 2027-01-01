@@ -1,5 +1,6 @@
 """Runs jobs in separate processes and outlives any of them."""
 import multiprocessing as mp
+import time
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 
@@ -28,6 +29,7 @@ def stream(work, next_job, count, initializer=None, idle=None):
             if not running:
                 if idle is None or not idle():
                     return
+                time.sleep(0.5)
                 continue
             done, _ = wait(running, timeout=5, return_when=FIRST_COMPLETED)
             dead = [f for f in done if isinstance(f.exception(), BrokenProcessPool)]
