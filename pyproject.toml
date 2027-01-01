@@ -1,0 +1,31 @@
+[project]
+name = "propfinder"
+version = "0.1.0"
+description = "Finds, validates and demo-trades methods against prop-firm rules"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "numpy==2.5.5", "pandas==3.1.2", "numba==0.68.1", "pyarrow==27.0.0", "tzdata==2026.6",
+  "MetaTrader5==5.0.6231; sys_platform == 'win32'",
+]
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "ruff==0.17.8"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["propfinder*"]
+[tool.setuptools.package-data]
+"propfinder.web" = ["*.html", "*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+include = ["propfinder/**/*.py", "tests/**/*.py"]
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DTZ"]
