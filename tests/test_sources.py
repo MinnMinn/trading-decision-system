@@ -113,3 +113,29 @@ def test_a_coin_is_tested_only_once_its_history_is_complete(tmp_path):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
     assert StoreMarket(tmp_path).available("XRPUSD") and StoreMarket(tmp_path).available("XRPUSD", True)
+
+
+def test_sec_8_a_big_month_goes_to_disk_and_is_still_checked(monkeypatch):
+    """Held in memory, a month of trades took over a gigabyte, and the machine ran out."""
+    import hashlib
+    body = zipped(AGG + f"1,2.0,5,1,1,{DAY * 1000},true\n")
+    served = {"sum": hashlib.sha256(body).hexdigest()}
+
+    class Reply(io.BytesIO):
+        def read(self, n=-1):
+            assert 0 <= n <= 2**20  # never the whole file at once
+            return super().read(n)
+
+    def opener(request, timeout):
+        return Reply(f"{served['sum']}  x.zip".encode() if request.full_url.endswith("CHECKSUM") else body)
+
+    monkeypatch.setattr(binance, "fetch", lambda *a, **k: fetch(*a, **k, opener=opener))
+    with binance.trades_file("BTCUSD", "2021-01") as fh:
+        assert len(np.concatenate(list(binance.ticks(fh)))) == 1
+    monkeypatch.setattr(binance, "MAX_ZIP", 10)
+    with pytest.raises(BadData, match="larger"), binance.trades_file("BTCUSD", "2021-01"):
+        pass
+    monkeypatch.setattr(binance, "MAX_ZIP", 10**6)
+    served["sum"] = "0" * 64
+    with pytest.raises(BadData, match="checksum"), binance.trades_file("BTCUSD", "2021-01"):
+        pass

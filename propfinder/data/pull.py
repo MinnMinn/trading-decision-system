@@ -71,10 +71,10 @@ def pull_mt5(root=ROOT, symbols=None):
 
 
 def _footprint_part(root, symbol, period):
-    body = binance.download("aggTrades", symbol, period)
-    if body is None:
-        return symbol, period, 0
-    fp = build_stream(binance.ticks(body), 300)
+    with binance.trades_file(symbol, period) as fh:
+        if fh is None:
+            return symbol, period, 0
+        fp = build_stream(binance.ticks(fh), 300)
     (root / "fp_parts").mkdir(exist_ok=True)
     save_array(root / "fp_parts" / f"{symbol}-{period}.npy", fp)
     return symbol, period, len(fp)

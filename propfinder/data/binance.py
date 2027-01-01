@@ -1,6 +1,8 @@
 """Binance USD-M futures from the public archive: 5-minute klines with the taker side, and aggregated trades."""
+import contextlib
 import hashlib
 import io
+import tempfile
 import zipfile
 
 import numpy as np
@@ -20,8 +22,9 @@ MAX_CSV = 12_000_000_000
 
 
 def _csv(blob):
+    """`blob` is the archive's bytes or an open file."""
     try:
-        z = zipfile.ZipFile(io.BytesIO(blob))
+        z = zipfile.ZipFile(io.BytesIO(blob) if isinstance(blob, bytes) else blob)
         info = z.infolist()
     except zipfile.BadZipFile as e:
         raise BadData("not a zip") from e
@@ -54,7 +57,7 @@ def klines(blob):
         "volume": df.volume, "spread": 0.0, "buy": df.taker_buy_volume, "sell": df.volume - df.taker_buy_volume})
 
 
-def ticks(blob, chunksize=5_000_000):
+def ticks(blob, chunksize=1_000_000):
     """Trades in file order as TICK arrays. `buy` means the aggressor bought."""
     for df in _rows(blob, AGG_COLUMNS, ["price", "quantity", "transact_time", "is_buyer_maker"], chunksize):
         out = np.empty(len(df), TICK)
@@ -86,6 +89,19 @@ def download(kind, symbol, period):
     if want is None or hashlib.sha256(body).hexdigest() != want.decode().split()[0]:
         raise BadData(f"checksum mismatch: {link}")
     return body
+
+
+@contextlib.contextmanager
+def trades_file(symbol, period):
+    """The checksum-verified trades of a period as a temporary file, or None when they are not published."""
+    link = url("aggTrades", symbol, period)
+    with tempfile.TemporaryFile() as fh:
+        got = fetch(link, MAX_ZIP, timeout=600, into=fh)
+        if got is not None:
+            want = fetch(link + ".CHECKSUM", 1000)
+            if want is None or got != want.decode().split()[0]:
+                raise BadData(f"checksum mismatch: {link}")
+        yield None if got is None else fh
 
 
 def pull_klines(store, symbol, period):
