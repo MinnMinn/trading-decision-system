@@ -1,0 +1,65 @@
+"""Bars on disk: one .npy record array per source, symbol, timeframe and UTC year. Times are bar-open epoch seconds."""
+import os
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+COLUMNS = ["ts", "open", "high", "low", "close", "volume", "spread", "buy", "sell"]
+STEP = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400}
+
+
+def frame(df):
+    """Conform to COLUMNS. `spread` is in price units; `buy`/`sell` are aggressor volumes, NaN where unknown."""
+    out = df.reindex(columns=COLUMNS).astype({c: "float64" for c in COLUMNS[1:]})
+    return out.astype({"ts": "int64"})
+
+
+def load_array(path):
+    return pd.DataFrame(np.load(path, allow_pickle=False))
+
+
+def save_array(path, df):
+    """Atomic: a reader sees the old file or the new one, never half of either."""
+    tmp = path.with_name(f"{path.stem}.{os.getpid()}.tmp")
+    with open(tmp, "wb") as fh:
+        np.save(fh, df.to_records(index=False), allow_pickle=False)
+    os.replace(tmp, path)
+
+
+class Store:
+    def __init__(self, root):
+        self.root = Path(root)
+
+    def folder(self, source, symbol, tf):
+        return self.root / "bars" / source / symbol / tf
+
+    def write(self, source, symbol, tf, df):
+        """Merge by time; a later write of the same bar wins, so repeating an import changes nothing."""
+        df = frame(df)
+        folder = self.folder(source, symbol, tf)
+        folder.mkdir(parents=True, exist_ok=True)
+        years = df.ts.to_numpy().astype("datetime64[s]").astype("datetime64[Y]").astype(int) + 1970
+        for year in np.unique(years):
+            path = folder / f"{year}.npy"
+            part = df[years == year]
+            if path.exists():
+                part = pd.concat([load_array(path), part])
+            part = part.drop_duplicates("ts", keep="last").sort_values("ts")
+            save_array(path, part)
+
+    def read(self, source, symbol, tf, start=None, end=None):
+        """Bars opening in [start, end), epoch seconds."""
+        files = sorted(self.folder(source, symbol, tf).glob("*.npy"))
+        if not files:
+            raise FileNotFoundError(f"no {tf} bars for {symbol} from {source}")
+        df = pd.concat([load_array(f) for f in files], ignore_index=True)
+        if start is not None:
+            df = df[df.ts >= start]
+        if end is not None:
+            df = df[df.ts < end]
+        return df.reset_index(drop=True)
+
+    def symbols(self, source):
+        base = self.root / "bars" / source
+        return sorted(p.name for p in base.iterdir()) if base.exists() else []

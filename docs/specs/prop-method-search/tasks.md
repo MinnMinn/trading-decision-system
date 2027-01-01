@@ -11,7 +11,7 @@ Files: pyproject.toml, .aidlc.json, propfinder/lock.py, tests/test_lock.py
 ## T2: Kho nến và kiểm tra chất lượng
 Blocked by: T1
 Covers: PMS-2
-- [ ] Nến thiếu, trùng, sai thứ tự, tương lai đều bị đánh dấu
+- [x] Nến thiếu, trùng, sai thứ tự, tương lai đều bị đánh dấu
 Test: python -m pytest tests/test_quality.py
 Files: propfinder/data/store.py, propfinder/data/quality.py, tests/test_quality.py
 

@@ -1,0 +1,62 @@
+import pandas as pd
+import pytest
+
+from propfinder.data.quality import audit, usable
+from propfinder.data.store import Store
+
+NOW = int(pd.Timestamp("2024-01-03T00:00:00Z").timestamp())
+
+
+def kinds(df):
+    return {i.kind for i in audit(df, 300, now=NOW)}
+
+
+def test_pms_2_clean_series_has_no_issue(make_bars):
+    assert audit(make_bars([1.0] * 50), 300, now=NOW) == []
+
+
+def test_pms_2_each_defect_is_named(make_bars):
+    df = make_bars([1.0, 1.1, 1.2, 1.3, 1.4, 1.5])
+    assert kinds(df.drop(index=3)) == {"missing"}
+    assert kinds(pd.concat([df, df.iloc[[5]]])) == {"duplicate"}
+    assert "out_of_order" in kinds(df.iloc[[0, 2, 1, 3, 4, 5]])
+    assert kinds(make_bars([1.0] * 3, start="2024-01-02T23:55:00Z")) == {"future"}
+    bad = df.copy()
+    bad.loc[2, "high"] = 0.5
+    assert kinds(bad) == {"invalid"}
+
+
+def test_pms_2_a_gap_is_reported_with_its_extent_and_never_filled(make_bars):
+    df = make_bars([1.0] * 10).drop(index=[4, 5])
+    (issue,) = audit(df, 300, now=NOW)
+    assert (issue.kind, issue.count, issue.ts) == ("missing", 2, int(df.ts.iloc[3]) + 300)
+    assert len(usable(df, 300, now=NOW)) == 8
+
+
+def test_pms_2_the_weekend_close_is_not_a_defect(make_bars):
+    fri = make_bars([1.0] * 3, start="2023-12-15T21:45:00Z")
+    mon = make_bars([1.0] * 3, start="2023-12-17T22:00:00Z")
+    week = pd.concat([fri, mon], ignore_index=True)
+    assert kinds(week) == set()
+    assert {i.kind for i in audit(week, 300, now=NOW, continuous=True)} == {"missing"}
+
+
+def test_pms_2_usable_drops_defective_bars_only(make_bars):
+    df = make_bars([1.0, 1.1, 1.2, 1.3])
+    df.loc[1, "low"] = 9.0
+    dirty = pd.concat([df, df.iloc[[3]], make_bars([1.0], start="2030-01-01T00:00:00Z")])
+    assert list(usable(dirty, 300, now=NOW).close) == [1.0, 1.2, 1.3]
+
+
+def test_pms_2_the_store_round_trips_across_years_and_overwrites_by_time(tmp_path, make_bars):
+    store = Store(tmp_path)
+    df = make_bars(range(1, 11), start="2023-12-31T23:30:00Z")
+    store.write("src", "EURUSD", "5m", df)
+    fix = df.iloc[[9]].assign(close=99.0, high=99.0)
+    store.write("src", "EURUSD", "5m", fix)
+    got = store.read("src", "EURUSD", "5m")
+    assert len(got) == 10 and got.close.iloc[-1] == 99.0
+    cut = int(df.ts.iloc[4])
+    assert list(store.read("src", "EURUSD", "5m", end=cut).ts) == list(df.ts[:4])
+    with pytest.raises(FileNotFoundError):
+        store.read("src", "NOPE", "5m")

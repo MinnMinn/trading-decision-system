@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Finds, validates and demo-trades methods against prop-firm rules"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "numpy==2.5.5", "pandas==3.1.2", "numba==0.68.1", "pyarrow==27.0.0", "tzdata==2026.6",
+  "numpy==2.5.5", "pandas==3.1.2", "numba==0.68.1", "tzdata==2026.6",
   "MetaTrader5==5.0.6231; sys_platform == 'win32'",
 ]
 [project.optional-dependencies]
