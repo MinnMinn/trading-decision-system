@@ -10,6 +10,7 @@ import numpy as np
 
 from ..footprint import FOOTPRINT, build_stream
 from ..instruments import INSTRUMENTS
+from ..lock import single_instance
 from ..workers import attempt, stream
 from . import binance, mt5
 from .store import Store, load_array, save_array
@@ -132,9 +133,15 @@ def pull_daily(root=ROOT, symbols=None):
     terminal.shutdown()
 
 
+def alone(root=ROOT):
+    """Two downloads at once would overwrite each other's months."""
+    return single_instance(Path(root) / "pull.lock")
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     started = time.time()
-    {"mt5": pull_mt5, "klines": pull_klines, "footprints": pull_footprints, "daily": pull_daily}[sys.argv[1]](
-        symbols=sys.argv[2:] or None)
+    with alone():
+        {"mt5": pull_mt5, "klines": pull_klines, "footprints": pull_footprints, "daily": pull_daily}[sys.argv[1]](
+            symbols=sys.argv[2:] or None)
     log.info("finished in %.0f s", time.time() - started)

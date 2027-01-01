@@ -19,6 +19,7 @@ PULL_HOUR = 6  # UTC; by then the exchange has published the day before
 SESSION = 6 * 3600  # then the supervisor starts a new process, because this machine's memory is not reliable
 WARM_UP = 400 * DAY  # history a live method may look back on
 LOG_SIZE = 5_000_000
+PARENT = "PROPFINDER_PARENT"  # tells a program which process it belongs to
 log = logging.getLogger(__name__)
 
 
@@ -108,8 +109,9 @@ def web(state):
 
 
 def pull(state):
-    from .data.pull import pull_daily
-    pull_daily()
+    from .data.pull import alone, pull_daily
+    with alone():
+        pull_daily()
 
 
 PARTS = {"search": search, "live": live, "web": web, "pull": pull}
@@ -117,12 +119,20 @@ PARTS = {"search": search, "live": live, "web": web, "pull": pull}
 
 # ---- keeping them alive ----
 def leave_with_parent():
-    """End when the supervisor does: its end of this pipe closes, however it died."""
+    """End when the supervisor does, however it died. Not by reading a pipe: on Windows a thread that waits on
+    standard input blocks every library that looks at it while loading."""
+    if PARENT not in os.environ or sys.platform != "win32":
+        return
+    import ctypes
+    kernel = ctypes.windll.kernel32
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    parent = kernel.OpenProcess(0x100000, False, int(os.environ[PARENT]))  # the right to wait for its end
+
     def wait():
-        sys.stdin.buffer.read()
+        if parent:
+            kernel.WaitForSingleObject(ctypes.c_void_p(parent), 0xFFFFFFFF)
         os._exit(1)
-    if sys.stdin is not None and not sys.stdin.isatty():
-        threading.Thread(target=wait, daemon=True).start()
+    threading.Thread(target=wait, daemon=True).start()
 
 
 def command(name):
@@ -141,7 +151,8 @@ class Child:
         if self.log.exists() and self.log.stat().st_size > LOG_SIZE:
             self.log.replace(self.log.with_suffix(".old.log"))
         with open(self.log, "ab") as out:
-            self.process = subprocess.Popen(self.argv, stdin=subprocess.PIPE, stdout=out, stderr=out,
+            self.process = subprocess.Popen(self.argv, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                                            env={**os.environ, PARENT: str(os.getpid())},
                                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.started = now
 
@@ -156,11 +167,8 @@ class Child:
 
     def stop(self):
         if self.process is not None and self.process.poll() is None:
-            self.process.stdin.close()
-            try:
-                self.process.wait(10)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
+            self.process.kill()
+            self.process.wait(10)
 
 
 class DailyPull(Child):

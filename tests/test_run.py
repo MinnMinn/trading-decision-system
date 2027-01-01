@@ -12,7 +12,7 @@ from propfinder.run import Child, DailyPull, describe
 from propfinder.web.publish import write_page
 from propfinder.web.snapshot import combined
 
-SLEEP = "import sys,time\nfrom propfinder.run import leave_with_parent\nleave_with_parent()\nprint('up',flush=True)\ntime.sleep(60)"
+SLEEP = "import sys,time\nfrom propfinder.run import leave_with_parent\nleave_with_parent()\nimport numpy, pandas, numba\nprint('up',flush=True)\ntime.sleep(60)"
 
 
 def wait_for(look, seconds=20):

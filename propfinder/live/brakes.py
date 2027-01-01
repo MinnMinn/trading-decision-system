@@ -16,17 +16,13 @@ class Brakes:
         self.state, self.broken, self.seen = {}, False, None
         self._load()
 
-    def _stamp(self):
-        return self.path.stat().st_mtime_ns if self.path.exists() else None
-
     def _load(self):
         """Take in the file when another process, such as the release command, has written it."""
-        stamp = self._stamp()
-        if stamp is None or stamp == self.seen:
+        if not self.path.exists() or (text := self.path.read_text("utf-8")) == self.seen:
             return
-        self.seen, self.broken = stamp, False
+        self.seen, self.broken = text, False
         try:
-            self.state = json.loads(self.path.read_text("utf-8"))
+            self.state = json.loads(text)
             self.broken = not {"start", "day", "day_start", "day_hit", "total_hit"} <= set(self.state)
         except ValueError:
             self.broken = True
@@ -46,7 +42,7 @@ class Brakes:
         if s != self.state:
             self.state = s
             write_json(self.path, s)
-            self.seen = self._stamp()
+            self.seen = self.path.read_text("utf-8")
 
     def refuse(self, new_risk, open_risk):
         """Why a new position must not be opened, or None. Risks are shares of equity."""
