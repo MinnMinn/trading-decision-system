@@ -11,14 +11,17 @@ import numpy as np
 from .files import write_json
 from .grammar import SpecError
 from .ledger import Ledger
+from .lessons import fixes
 from .lock import single_instance
 from .methods.library import GRAMMAR, STARTERS
-from .pipeline import Pipeline, discover_checked
+from .pipeline import MIN_DISCOVERY, Pipeline, discover_checked
 from .workers import stream
 
 log = logging.getLogger(__name__)
 WEIGHTS = {"ict": 0.2, "wyckoff": 0.2, "footprint": 0.2, "trend": 0.1, "breakout": 0.1, "reversion": 0.1,
            "session": 0.1}
+LEARN = 0.5  # share of choices guided by earlier trials; the rest stays blind, or a wrong lesson would never be undone
+OPTIONS = 4  # candidates a guided choice picks the most promising from
 REFINE = 0.5  # share of generated methods that are new versions of a promising setup
 
 
@@ -62,8 +65,17 @@ class Loop:
                       key=lambda n: n[0][:2])[:5]
         if near and self.rng.random() < REFINE:
             versions = near[self.rng.integers(len(near))]
-            return GRAMMAR.mutate(versions[self.rng.integers(len(versions))][2], self.rng)
-        return GRAMMAR.sample(self.rng, family)
+            _, _, spec, seen = versions[self.rng.integers(len(versions))]
+            better = fixes(spec, seen, MIN_DISCOVERY) if seen and self.rng.random() < LEARN else []
+            if better:
+                return better[self.rng.integers(len(better))]
+            return self._choose(lambda: GRAMMAR.mutate(spec, self.rng))
+        return self._choose(lambda: GRAMMAR.sample(self.rng, family))
+
+    def _choose(self, make):
+        if self.rng.random() >= LEARN:
+            return make()
+        return max((make() for _ in range(OPTIONS)), key=self.pipe.memory.score)
 
     def next_job(self):
         """Ideas first, then the starting library, then generated methods. Never one that is known or running."""

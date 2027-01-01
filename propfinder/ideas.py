@@ -85,7 +85,9 @@ def prompt(loop):
         'FORM {"tf":..,"universe":[..],"setup":{"block":..,<params>},"filters":[{"block":..,<params>}],'
         '"stop":{"kind":..,<params>},"target":{"kind":..,<params>},"exit":{<params>}}',
         f"\n{ledger.trials} methods were tried on discovery data. Lowest p first:", *map(_line, best),
-        "\nWorst average result:", *map(_line, worst)])
+        "\nWorst average result:", *map(_line, worst),
+        "\nAverage R per trade by New York time window and kind of symbol, [trades, mean R], over all methods tried:",
+        say({k: {s: [n, round(x, 3)] for s, (n, x) in v.items()} for k, v in loop.pipe.memory.by_hour().items()})])
 
 
 class Ideas:

@@ -10,6 +10,7 @@ import pandas as pd
 from . import gate
 from .book import assemble, best_plan, book_id, correlation, merge
 from .funds import PROGRAMS, challenge
+from .lessons import Memory, review
 from .methods import library
 from .methods.library import GRAMMAR
 from .stats import metrics, years
@@ -86,7 +87,7 @@ def discover(spec, market):
     return {"id": id_, "family": GRAMMAR.family(spec), "spec": spec, "metrics": _clean(m), "passed": bool(good),
             "data_hash": {s: market.data_hash(s, end) for s in spec["universe"]}, "end": end,
             "costs": {s: list(map(float, market.series(s, end).costs)) for s in spec["universe"]},
-            "seed": seed_of(id_), "code": code_version()}, t
+            "seed": seed_of(id_), "code": code_version(), "review": review(t)}, t
 
 
 class Unstable(RuntimeError):
@@ -133,6 +134,7 @@ class Pipeline:
         """`patient`: a setup is explored first and only its best version confirmed, by `ripen`."""
         self.market, self.ledger, self.folder = market, ledger, Path(folder) / "trades"
         self.patient, self.clusters, self._stuck = patient, {}, set()
+        self.memory = Memory()
         self.folder.mkdir(parents=True, exist_ok=True)
         self.known = {r["data"]["id"] for r in ledger.of_kind("trial")}
         self.specs = {r["data"]["id"]: r["data"]["spec"] for r in ledger.of_kind("trial") if r["data"].get("passed")}
@@ -147,12 +149,13 @@ class Pipeline:
         c = self.clusters.setdefault(cluster(data["spec"]), {"tried": 0, "positive": 0, "near": [], "passes": {},
                                                              "looks": set()})
         m = data.get("metrics") or {}
+        self.memory.add(data)
         c["tried"] += 1
         c["positive"] += (m.get("expectancy") or 0) > 0
         if data["passed"]:
             c["passes"][data["id"]] = m["p"]
         if m.get("trades", 0) >= 100 and m["p"] <= PROMISING_P:
-            c["near"] = sorted([*c["near"], (m["p"], data["id"], data["spec"])], key=lambda x: x[:2])[:5]
+            c["near"] = sorted([*c["near"], (m["p"], data["id"], data["spec"], data.get("review"))], key=lambda x: x[:2])[:5]
 
     def looked(self, id_):
         if id_ in self.specs:

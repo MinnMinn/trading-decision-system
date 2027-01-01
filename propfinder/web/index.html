@@ -79,6 +79,9 @@ footer.band{background:var(--band);color:#fff}
   <h3 style="margin-top:30px">Setup nào mạnh, setup nào yếu</h3>
   <p class="soft">Mỗi setup được thử với nhiều cách vào, thoát và lọc khác nhau. Tỉ lệ biến thể có lãi càng cao thì setup càng đáng đào sâu. Số liệu lấy trên phần giá dùng để tìm kiếm.</p>
   <div id="setups"></div>
+  <h3 style="margin-top:30px">Khung giờ nào kiếm tiền, khung giờ nào mất tiền</h3>
+  <p class="soft">Lãi trung bình mỗi lệnh sau phí, gộp mọi phương pháp đã thử, theo giờ New York. Máy dùng bảng này để học: phương pháp có triển vọng nhưng lỗ ở một khung giờ sẽ được thử lại chỉ với khung giờ tốt của nó. Lần thử lại vẫn phải qua đủ các vòng.</p>
+  <div id="hours"></div>
 </section>
 
 <section class="band">
@@ -213,6 +216,14 @@ function goal() {
     `<tr><td><b>${esc(s.name)}</b><br><small class="soft">${esc(s.family)}</small></td><td data-l="Có lãi"><div class="bar"><i style="width:${s.winning * 60}%;height:14px"></i><b>${pct(s.winning)}</b></div></td><td data-l="Lãi trung bình" class="${s.mean == null ? '' : tone(s.mean)}">${s.mean == null ? '–' : r(s.mean)}</td><td data-l="Đã thử">${num(s.tried)}</td><td data-l="Qua vòng 1">${num(s.discovery)}</td><td data-l="Qua vòng 2">${num(s.confirm)}</td><td data-l="Ổn định">${num(s.steady)}</td></tr>`).join(''));
 }
 
+function hours() {
+  const h = data.research.hours, kinds = {forex: 'Forex', metal: 'Vàng, bạc', index: 'Chỉ số', crypto: 'Tiền số'};
+  if (!h) return;
+  $('hours').innerHTML = h.some(x => Object.keys(x.cells).length) ? rows(['Khung giờ', ...Object.values(kinds)], h.map(x =>
+    `<tr><td><b>${esc(x.name)}</b><br><small class="soft">${esc(x.when)}</small></td>${Object.entries(kinds).map(([k, l]) => { const c = x.cells[k]; return `<td data-l="${l}" ${c ? `class="${tone(c[1])}" data-t="${num(c[0])} lệnh"` : ''}>${c ? r(c[1]) : '–'}</td>`; }).join('')}</tr>`).join(''))
+    : '<p class="empty">Chưa có số liệu. Bảng đầy dần theo các phép thử mới.</p>';
+}
+
 function table() {
   const m = data.research.methods;
   if (!m.length) { $('table').innerHTML = '<p class="empty">Chưa có phương pháp nào qua vòng 1. Điều này bình thường: phần lớn ý tưởng giao dịch lỗ sau khi trừ phí.</p>'; return; }
@@ -334,7 +345,7 @@ function draw() {
   const key = JSON.stringify([data.research?.made, data.live?.bar, data.live_lost, data.live?.demo, data.status.errors, data.ideas.length]);
   if (key === drawn) return;
   drawn = key;
-  if (data.research) { dots(); goal(); funnel(); table(); }
+  if (data.research) { dots(); goal(); hours(); funnel(); table(); }
   live(); rest();
 }
 

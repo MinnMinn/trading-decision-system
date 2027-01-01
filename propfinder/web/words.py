@@ -29,11 +29,15 @@ SETUPS = {
     "asia_break": ("Vùng giá phiên Á", "phiên London phá khỏi vùng giá phiên Á, đi theo hoặc đánh phá giả"),
     "clock": ("Theo giờ cố định", "vào lệnh ở một giờ cố định, theo hoặc ngược nhịp mấy giờ trước đó"),
 }
+KILLZONES = {"ny_am": "New York sáng (chỉ số)", "london_open": "London mở cửa", "ny_open": "New York mở cửa (forex)",
+             "london_close": "London đóng cửa", "ny_lunch": "New York nghỉ trưa", "ny_pm": "New York chiều",
+             "power_hour": "Giờ cuối chứng khoán Mỹ", "cbdr": "CBDR", "asia_range": "Phiên Á", "macro": "Macro"}
 FILTERS = {
     "trend": lambda f: "chỉ khi " + ("thuận" if f["way"] == "with" else "ngược") + " xu hướng "
                        + {"1h": "theo giờ", "4h": "4 giờ", "1d": "theo ngày"}[f["tf"]],
     "session": lambda f: "chỉ trong phiên " + {"london": "London", "newyork": "New York", "asia": "Á", "late": "cuối ngày",
                                                  "cash": "chứng khoán Mỹ"}[f["name"]],
+    "killzone": lambda f: "chỉ trong khung " + KILLZONES[f["name"]],
     "volatility": lambda f: "chỉ khi thị trường " + ("biến động mạnh" if f["state"] == "high" else "yên ắng"),
     "discount": lambda f: "chỉ mua ở nửa rẻ, bán ở nửa đắt của vùng giá gần đây",
     "side": lambda f: "chỉ mua" if f["only"] == "long" else "chỉ bán",

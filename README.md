@@ -44,6 +44,10 @@ setup có triển vọng, rồi chỉ đưa biến thể tốt nhất đi kiểm
 3. Qua ngưỡng may rủi ở vòng kiểm tra lại và ở phần niêm phong.
 4. Không trùng với setup ổn định đã có.
 
+Máy học từ các phép thử trước, chỉ trên phần giá dùng để tìm kiếm: nửa số lượt chọn ưu tiên các phần hay có lãi, và
+phương pháp có triển vọng nhưng lỗ ở một khung giờ được thử lại chỉ với khung giờ tốt của nó (ICT killzone, macro).
+Lần thử lại vẫn tính là một phép thử mới.
+
 Setup ổn định chạy giấy và được ghép thành bộ. Chỉ nhãn ĐẠT mới được đặt lệnh demo. Máy tìm tiếp cả khi đã đủ 5.
 
 Hệ thống cũ nằm trong lịch sử Git, trước commit "remove the old system".

@@ -6,9 +6,10 @@ import numpy as np
 
 from .. import gate
 from ..funds import PROGRAMS
+from ..methods import classic
 from ..methods.library import GRAMMAR
 from ..stats import curve
-from .words import FAMILIES, SETUPS, describe, style
+from .words import FAMILIES, KILLZONES, SETUPS, describe, style
 
 LAYERS = {"discovery": "Dữ liệu tìm kiếm", "confirmation": "Dữ liệu kiểm tra lại", "sealed": "Dữ liệu niêm phong"}
 SHOWN, DOTS, EXAMPLES = 60, 2500, 4
@@ -131,6 +132,14 @@ def _goal(pipe):
          "years": [[y, total] for y, _, total in results[i]["years"]]} for i in pipe.proven()]}
 
 
+def _hours(pipe):
+    """Average result per trade in each time window, over every method tried."""
+    clock = lambda m: f"{m // 60:02d}:{m % 60:02d}"  # noqa: E731
+    return [{"id": k, "name": KILLZONES[k], "cells": cells,
+             "when": ", ".join(f"{clock(a)}-{clock(b)}" for a, b in classic.KILLZONES[k])}
+            for k, cells in pipe.memory.by_hour().items()]
+
+
 def research(pipe):
     """Everything known from the ledger."""
     ledger = pipe.ledger
@@ -162,7 +171,7 @@ def research(pipe):
         dots = [plain[i] for i in keep] + [d for d in dots if d[3]]
     results = ledger.of_kind("sealed_result")
     return _round({
-        "made": int(time.time()), "goal": _goal(pipe), "setups": _setups(pipe, trials), "families": families, "methods": methods, "dots": dots,
+        "made": int(time.time()), "goal": _goal(pipe), "hours": _hours(pipe), "setups": _setups(pipe, trials), "families": families, "methods": methods, "dots": dots,
         "funnel": {"tried": len(trials), "discovery": sum(t["passed"] for t in trials),
                    "confirm": len(pipe.confirmed), "sealed": len(results),
                    "passed": sum(r["data"]["label"] == "ĐẠT" for r in results)},
