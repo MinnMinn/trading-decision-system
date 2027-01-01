@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .costs import COIN_SPREAD, Costs, for_symbol
-from .data.quality import dense_start, usable
+from .data.quality import dense_start, drop_phantom_closes, usable
 from .data.store import Store
 from .footprint import FOOTPRINT
 from .instruments import INSTRUMENTS
@@ -99,6 +99,7 @@ class StoreMarket(Market):
         source = "binance" if inst.binance else "mt5"
         bars = self.store.read(source, symbol, "5m", start=FIRST)
         bars = usable(bars, 300, self.now or time.time())
+        bars = drop_phantom_closes(bars, inst.kind)
         begin = dense_start(bars, 300)
         if begin is None:
             raise FileNotFoundError(f"{symbol}: too few bars to test on")

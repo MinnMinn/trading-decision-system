@@ -86,3 +86,28 @@ def test_pms_2_data_quality_an_empty_folder_is_not_a_symbol(tmp_path):
     from propfinder.data.store import Store
     (tmp_path / "bars" / "x" / "LTCUSD" / "5m").mkdir(parents=True)
     assert Store(tmp_path).symbols("x") == []
+
+
+def test_pms_2_data_quality_bad_closing_bars_of_old_metals_are_dropped(make_bars):
+    """FTMO's metal bars before October 2021 end most days with a price that never traded."""
+    from propfinder.data.quality import drop_phantom_closes
+    day = make_bars([100.0] * 12, start="2020-08-10T20:00:00Z")
+    day.loc[11, ["low", "close"]] = 80.0
+    after = make_bars([100.0] * 12, start="2020-08-10T22:05:00Z")
+    bars = pd.concat([day, after], ignore_index=True)
+    kept = drop_phantom_closes(bars, "metal")
+    assert len(kept) == 23 and kept.low.min() == 100.0
+    assert len(drop_phantom_closes(bars, "forex")) == 24
+    later = bars.assign(ts=bars.ts + 2 * 365 * 86400)
+    assert len(drop_phantom_closes(later, "metal")) == 24
+
+
+def test_a_symbol_without_history_in_a_layer_is_skipped():
+    from worlds import World
+
+    from propfinder.methods.library import STARTERS
+    from propfinder.pipeline import layer_trades
+    w = World(1, days=(60, 60, 60))
+    w.layers = w.layers._replace(discovery=(0, 1))
+    t, _, _ = layer_trades({**STARTERS[0], "universe": ["EURUSD"]}, w, "discovery")
+    assert t.empty

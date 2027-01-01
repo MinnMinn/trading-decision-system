@@ -51,6 +51,8 @@ def layer_trades(spec, market, layer):
     for symbol in spec["universe"]:
         start, end = getattr(market.split(symbol), layer)
         end = end or market.now
+        if len(market.series(symbol, end).bars) < 300:
+            continue
         series, ctx = market.context(symbol, spec["tf"], end)
         if len(ctx) < 300:
             continue

@@ -50,6 +50,21 @@ def usable(df, step, now):
     return keep.drop_duplicates("ts", keep="last").sort_values("ts").reset_index(drop=True)
 
 
+_METALS_CLEAN = 1_633_046_400  # 2021-10-01
+
+
+def drop_phantom_closes(df, kind):
+    """Remove the bar before each daily break from the broker's old metal history.
+
+    Until autumn 2021 that bar shows a fall of up to 15 % that the next bar undoes; any reversal method earns a
+    fortune on it. The rule looks at the clock only, never at the price, so it cannot favour an outcome."""
+    if kind != "metal":
+        return df
+    ts = df.ts.to_numpy()
+    last = np.append(np.diff(ts) > 1800, False) & (ts < _METALS_CLEAN)
+    return df[~last].reset_index(drop=True)
+
+
 def dense_start(df, step):
     """First bar after which every 30-day block holds at least a quarter of a five-day week's bars, or None.
 
