@@ -11,7 +11,7 @@ def follow_list(pipe):
     written = {r["data"]["id"]: r["data"] for r in ledger.of_kind("follow")}
     labels = {r["data"]["id"]: r["data"]["label"] for r in ledger.of_kind("sealed_result")}
     books = {r["data"]["id"]: r["data"]["members"] for r in ledger.of_kind("book") if ledger.opened(r["data"]["id"])}
-    out = []
+    steady, out = set(pipe.proven()), []
     for r in [r for r in ledger.of_kind("confirm", "book") if r["kind"] == "book" or r["data"]["passed"]]:
         id_ = r["data"]["id"]
         if r["kind"] == "book" and id_ not in books and id_ not in pipe.waiting():
@@ -25,7 +25,7 @@ def follow_list(pipe):
         tradable = all(s in EXECUTABLE for spec in specs for s in spec["universe"])
         late = any(spec["setup"]["block"] in INSIDE_BARS for spec in specs)
         label = labels.get(id_, "Ứng viên")
-        if id_ in pipe.proven() and label != "ĐẠT":
+        if id_ in steady and label != "ĐẠT":
             label = "Ổn định"
         out.append({**written[id_], "specs": specs, "label": label, "late": late,
                     "demo": label == "ĐẠT" and tradable and not late})

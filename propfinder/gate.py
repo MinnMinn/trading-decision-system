@@ -11,7 +11,7 @@ PRIOR_TESTS = sum(p["tests"] for p in PRIOR_RESEARCH)  # earlier research read s
 
 # A "steady" setup, the owner's decision of the same day: it earns in every layer and in most years, beyond luck.
 GOAL = 5
-YEARS_WON, MIN_YEARS, YEAR_TRADES = 0.70, 5, 10  # a year with fewer trades says nothing
+YEARS_WON, MIN_YEARS, YEAR_TRADES = 0.70, 5, 10  # a year with fewer trades never counts as won
 
 
 class Verdict(NamedTuple):
@@ -51,9 +51,11 @@ def verdict(m, full, half, alpha):
 
 
 def years_won(years):
-    """(share of years with a profit, number of years that count)."""
-    sums = [total for _, n, total in years if n >= YEAR_TRADES]
-    return (sum(s > 0 for s in sums) / len(sums) if sums else 0.0), len(sums)
+    """(share of years with a profit, number of years with enough trades). A losing year counts however few its trades."""
+    full = sum(n >= YEAR_TRADES for _, n, _ in years)
+    won = sum(n >= YEAR_TRADES and total > 0 for _, n, total in years)
+    lost = sum(total <= 0 for _, _, total in years)
+    return (won / (won + lost) if won else 0.0), full
 
 
 def steady(layers, years, m, alpha):

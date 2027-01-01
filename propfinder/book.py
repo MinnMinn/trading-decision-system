@@ -29,7 +29,11 @@ def _by_day(trades):
 
 
 def correlation(a, b):
-    """Of the daily results of two lists of trades."""
+    """Of the daily results of two lists of trades, over the time they have in common."""
+    first, last = (f(g(t.entry_ts) for t in (a, b)) for f, g in ((max, min), (min, max)))
+    a, b = (t[t.entry_ts.between(first, last)] for t in (a, b))
+    if not len(a) or not len(b):
+        return 0.0
     daily = pd.DataFrame({"a": _by_day(a), "b": _by_day(b)}).fillna(0)
     return float(daily.corr().fillna(0).loc["a", "b"])
 

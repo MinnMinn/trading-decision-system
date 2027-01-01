@@ -40,7 +40,7 @@ td{padding:11px 12px 11px 0;border-bottom:1px solid var(--rule);vertical-align:t
 .pick{all:unset;cursor:pointer;display:block;min-height:44px;color:var(--teal);font-weight:600}.pick:hover{text-decoration:underline}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}tr[aria-selected=true] td{background:var(--field)}
 .tag{display:inline-block;border:1px solid currentColor;border-radius:4px;padding:1px 8px;font-size:14px;font-weight:600;white-space:nowrap}
-.tag.ok{background:var(--good);color:var(--bg);border-color:var(--good)}.tag.maybe{color:var(--warn)}.tag.no{color:var(--soft)}
+.tag.steady{color:var(--good);border-width:2px}.tag.ok{background:var(--good);color:var(--bg);border-color:var(--good)}.tag.maybe{color:var(--warn)}.tag.no{color:var(--soft)}
 .src{font-size:13px;font-weight:400;color:var(--soft);border:1px dashed var(--soft);border-radius:4px;padding:0 6px;white-space:nowrap}
 .two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(20px,4vw,56px);margin-top:20px}
 .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 20px;margin:18px 0}.nums b{display:block;font:400 25px/1.2 Cambria,"Times New Roman",serif}
@@ -128,6 +128,7 @@ footer.band{background:var(--band);color:#fff}
     <dt>Sụt giảm</dt><dd>Đoạn lỗ sâu nhất tính từ đỉnh.</dd>
     <dt>Qua bài thi quỹ</dt><dd>Máy cho phương pháp thi thử 2.000 lần theo luật của từng quỹ rồi đếm số lần qua.</dd>
     <dt>Lợi thế còn một nửa</dt><dd>Thực tế thường kém hơn quá khứ. Con số này cho biết điều gì xảy ra nếu lãi chỉ còn một nửa.</dd>
+    <dt>Ổn định</dt><dd>Có lãi ở cả ba phần dữ liệu và ở phần lớn số năm. Chỉ chạy giấy và ghép bộ, không đặt lệnh demo, và chưa chắc qua được bài thi quỹ.</dd>
     <dt>ĐẠT</dt><dd>Qua bài thi từ 70% số lần, cháy tài khoản dưới 10%, và vẫn qua từ 50% khi lợi thế còn một nửa.</dd>
     <dt>Ứng viên</dt><dd>Đã lặp lại được ở vòng 2, nhưng chưa qua vòng niêm phong hoặc còn thiếu dữ liệu mới.</dd>
     <dt>Stop và mục tiêu</dt><dd>Stop là mức giá tự cắt lỗ. Mục tiêu là mức giá tự chốt lãi.</dd>
@@ -148,7 +149,7 @@ const r = x => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math
 const tone = x => x > 0 ? 'up' : 'down';
 const day = t => new Date(t * 1000).toLocaleDateString('vi-VN', {day: '2-digit', month: '2-digit', year: 'numeric'});
 const when = t => new Date(t * 1000).toLocaleString('vi-VN', {hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'});
-const tag = l => `<span class="tag ${{'ĐẠT': 'ok', 'Ổn định': 'ok', 'Ứng viên': 'maybe'}[l] || 'no'}">${esc(l)}</span>`;
+const tag = l => `<span class="tag ${{'ĐẠT': 'ok', 'Ổn định': 'steady', 'Ứng viên': 'maybe'}[l] || 'no'}">${esc(l)}</span>`;
 const rows = (heads, body) => `<table class="stack"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
 const few = (list, n) => esc(list.slice(0, n).join(', ') + (list.length > n ? ` và ${list.length - n} mã nữa` : ''));
 const WHY = {stop: 'Chạm stop', target: 'Đạt mục tiêu', time: 'Hết giờ giữ lệnh', end: 'Đang mở'};

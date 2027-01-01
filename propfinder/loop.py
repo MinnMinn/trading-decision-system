@@ -76,13 +76,16 @@ class Loop:
         for i, spec in enumerate(self.starters):
             if self._testable(spec):
                 return self._start(self.starters.pop(i))
-        for turn in range(2000):
+        full = 0
+        for _ in range(2000):
             spec = self._generate()
             id_ = GRAMMAR.method_id(spec)
-            if (id_ not in self.pipe.known and id_ not in self.running and self._testable(spec)
-                    and not self.pipe.spent(spec, self.level)):
+            if id_ in self.pipe.known or id_ in self.running or not self._testable(spec):
+                continue
+            if not self.pipe.spent(spec, self.level):
                 return self._start(spec)
-            if turn % 500 == 499:
+            full += 1
+            if full % 500 == 0:
                 self.level += 1
         return None
 

@@ -269,8 +269,10 @@ class Pipeline:
 
     def _looks_steady(self, id_):
         """Whether discovery and confirmation data leave room for the verdict, and no proven setup earns alike."""
-        share, count = gate.years_won(years(self._history(id_)))
-        alike = [correlation(self.trades(id_, "confirmation"), self.trades(i, "confirmation")) for i in self.proven()]
+        mine = self._history(id_)
+        share, count = gate.years_won(years(mine))
+        alike = [1.0 if cluster(self.specs[i]) == cluster(self.specs[id_]) else correlation(mine, self._history(i))
+                 for i in self.proven() if i != id_]
         # The sealed years may add the last one or two that are missing.
         return share >= gate.YEARS_WON and count >= gate.MIN_YEARS - 2 and max(alike, default=0) < COPY
 
@@ -334,12 +336,15 @@ class Pipeline:
                 if not self.ledger.opened(r["data"]["id"])}
 
     def retry_waiting(self):
-        """Look again at methods that waited, and finish an opening that a crash interrupted."""
+        """Look again at methods that waited, and finish what a crash interrupted after a confirmation or an opening."""
         done = {r["data"]["id"] for r in self.ledger.of_kind("sealed_result")}
         for r in self.ledger.of_kind("sealed_open"):
             if r["data"]["id"] not in done:
                 id_ = r["data"]["id"]
                 self.judge(id_, r["data"]["members"], self.plan(id_), r["data"]["alpha"])
+        for id_ in sorted(self.confirmed - set(self.waiting())):
+            if not self.ledger.opened(id_):
+                self._maybe_open(id_, [id_], self.plan(id_))
         asked = {r["data"]["id"]: r["data"] for r in self.ledger.of_kind("waiting")}
         for id_, members in self.waiting().items():
             fund = asked[id_].get("fund", True)

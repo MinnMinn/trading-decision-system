@@ -81,6 +81,8 @@ def _method(pipe, id_, found):
         label, reasons = ("ĐẠT", []) if sealed["label"] == "ĐẠT" else ("Trượt", sealed["reasons"])
         if label == "Trượt" and (sealed.get("steady") or {}).get("passed"):
             label, reasons = "Ổn định", []
+        elif sealed.get("steady") and sealed["alpha"] is None:  # opened for steadiness only
+            reasons = sealed["steady"]["reasons"]
     elif "plan" in confirm:
         label, reasons = "Ứng viên", []
     else:
