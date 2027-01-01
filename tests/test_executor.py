@@ -8,8 +8,9 @@ import pytest
 from propfinder.data.mt5 import SPEC_FIELDS
 from propfinder.engine import Orders, Rules, simulate
 from propfinder.live.brakes import Brakes
-from propfinder.live.broker import MAGIC, Broker
+from propfinder.live.broker import MAGIC, Broker, Refused
 from propfinder.live.executor import Executor, live_stop
+from propfinder.live.guards import Order
 from propfinder.live.paper import Wish
 
 T = 1_704_880_800  # Wednesday 2024-01-10T10:00Z
@@ -135,7 +136,8 @@ def test_pms_20_order_guards_a_market_order_carries_its_stop_and_size(rig):
     rig.x.submit(wish(), 0.005, T)
     q = rig.t.sent[0]
     assert (q["action"], q["symbol"], q["sl"], q["magic"]) == (1, "EURUSD", 1.0950, MAGIC)
-    assert q["volume"] == 0.98  # 500 USD over 510 points
+    assert q["volume"] == 0.93  # 500 USD over 510 points and the slippage allowed on top
+    assert q["deviation"] == 25
     assert q["tp"] == pytest.approx(1.1103)
     assert len(rig.t.pos) == 1
 
@@ -298,3 +300,43 @@ def test_pms_19_signal_parity_moved_stops_follow_the_backtest():
         assert t.exit == pytest.approx(want)
         checked += 1
     assert checked > 100
+
+
+def test_sec_3_the_worst_allowed_fill_still_risks_at_most_one_percent(rig):
+    order = Order("EURUSD", 1, 1.96, 1.1001, 1.0950)  # 999.6 USD at the quoted price
+    with pytest.raises(Refused, match="1%"):
+        rig.x.broker.place(order, 1.11, "k")
+    rig.x.submit(wish(stop=1.0995), 0.01, T)  # a stop six spreads away
+    q = rig.t.sent[-1]
+    assert (q["price"] + q["deviation"] * 1e-5 - q["sl"]) * 1e5 * q["volume"] <= 1000
+
+
+def test_pms_23_an_order_that_appears_late_is_looked_after(rig):
+    rig.t.lose_reply = True
+    rig.x.submit(wish(), 0.005, T)
+    hidden, rig.t.pos = rig.t.pos, []
+    rig.x.watch(T + 90, {})
+    assert rig.x.trades()[0]["state"] == "lost"
+    rig.t.pos = hidden
+    rig.x.watch(T + 120, {})
+    assert rig.x.trades()[0]["state"] == "open"
+    rig.x.watch(T + 86400, {})
+    assert not rig.t.pos  # closed at the end of its day like any other
+
+
+def test_events_of_unknown_orders_do_not_spoil_the_journal(rig):
+    rig.x.submit(wish(), 0.005, T)
+    rig.x._note("moved", "pfcheck", T, problem="x")
+    assert len(rig.make().trades()) == 1
+
+
+def test_a_signal_that_comes_too_late_is_not_sent(rig):
+    rig.x.submit(wish(), 0.005, T, T + 31)
+    assert not rig.t.sent and "muộn" in rig.x.trades()[0]["reason"]
+
+
+def test_pms_22_news_is_judged_by_the_clock_not_by_the_bar(rig):
+    asked = []
+    rig.news.refuse = lambda symbol, now: asked.append(now)
+    rig.x.submit(wish(), 0.005, T, T + 20)
+    assert asked == [T + 20]

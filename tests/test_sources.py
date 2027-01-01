@@ -139,3 +139,12 @@ def test_sec_8_a_big_month_goes_to_disk_and_is_still_checked(monkeypatch):
     served["sum"] = "0" * 64
     with pytest.raises(BadData, match="checksum"), binance.trades_file("BTCUSD", "2021-01"):
         pass
+
+
+def test_sec_8_a_redirect_may_not_leave_https():
+    import urllib.request
+
+    from propfinder.data.fetch import HttpsOnly
+    with pytest.raises(BadData, match="https"):
+        HttpsOnly().redirect_request(urllib.request.Request("https://example.invalid"), None, 302, "", {},
+                                     "http://example.invalid/x")

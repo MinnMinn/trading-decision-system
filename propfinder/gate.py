@@ -2,9 +2,12 @@
 import math
 from typing import NamedTuple
 
+from .splits import PRIOR_RESEARCH
+
 PASS_RATE, FAIL_RATE, HALF_EDGE_RATE = 0.70, 0.10, 0.50
 ALPHA_SEALED = 0.05  # chance that luck alone ever earns the label, over all openings together
 MIN_TRADES, MIN_SPAN_DAYS = 60, 90
+PRIOR_TESTS = sum(p["tests"] for p in PRIOR_RESEARCH)  # earlier research read some of the same prices
 
 
 class Verdict(NamedTuple):
@@ -14,7 +17,7 @@ class Verdict(NamedTuple):
 
 def confirm_alpha(trials):
     """Luck allowed at confirmation: 5 % at first, shrinking with every method tried so far."""
-    return 0.05 / (1 + trials / 1000)
+    return 0.05 / (1 + (PRIOR_TESTS + trials) / 1000)
 
 
 def sealed_alpha(opening):

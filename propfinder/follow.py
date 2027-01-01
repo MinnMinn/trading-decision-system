@@ -1,6 +1,7 @@
 """Decides what is watched on new prices, and writes down what each method promises before it starts."""
 from .instruments import EXECUTABLE
 from .live.decay import expectation
+from .methods.orderflow import INSIDE_BARS
 from .pipeline import seed_of
 
 
@@ -22,8 +23,10 @@ def follow_list(pipe):
             ledger.add("follow", promise)
             written[id_] = promise
         tradable = all(s in EXECUTABLE for spec in specs for s in spec["universe"])
+        late = any(spec["setup"]["block"] in INSIDE_BARS for spec in specs)
         label = labels.get(id_, "Ứng viên")
-        out.append({**written[id_], "specs": specs, "label": label, "demo": label == "ĐẠT" and tradable})
+        out.append({**written[id_], "specs": specs, "label": label, "late": late,
+                    "demo": label == "ĐẠT" and tradable and not late})
     return out
 
 

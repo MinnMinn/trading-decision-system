@@ -5,6 +5,7 @@ from typing import NamedTuple
 from ..instruments import EXECUTABLE
 
 MAX_RISK = 0.01  # of equity, per order
+SLACK = 0.05  # a market order may fill this share of its stop distance worse than quoted, and its size allows for it
 _DEMO = 0  # MT5 ACCOUNT_TRADE_MODE_DEMO
 
 
@@ -19,6 +20,11 @@ class Order(NamedTuple):
 def loss_at_stop(order, spec):
     """Money lost if the stop is hit, in account currency."""
     return abs(order.entry - order.stop) / spec["trade_tick_size"] * spec["trade_tick_value"] * order.volume
+
+
+def worst_fill(order):
+    """The order as it would be after the worst fill that a market order accepts."""
+    return order._replace(entry=order.entry + SLACK * (order.entry - order.stop))
 
 
 def refuse(order, account, spec):

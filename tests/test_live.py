@@ -28,16 +28,17 @@ class Recorder:
     """Stands in for the executor."""
 
     def __init__(self):
-        self.wishes, self.watched = [], 0
+        self.wishes, self.watched, self.done = [], 0, []
 
-    def submit(self, wish, risk, now):
+    def submit(self, wish, risk, now, clock=None):
         self.wishes.append((now, wish, risk))
 
     def watch(self, now, bars):
         self.watched += 1
+        self.seen = set(bars)
 
     def trades(self):
-        return []
+        return self.done
 
 
 def follow(folder, demo=True, **more):
@@ -184,3 +185,30 @@ def test_the_research_clock_stands_still_within_a_day(tmp_path):
     a = StoreMarket(tmp_path)
     assert a.now % 86400 == 0 and isinstance(a.now, int)
     assert SimpleNamespace(now=a.now).now == StoreMarket(tmp_path).now
+
+
+def test_pms_26_decay_judges_demo_trades_too(tmp_path):
+    follow(tmp_path, expected={"mean": 0.3, "floor": {"20": -0.5}})
+    ex = Recorder()
+    start = WORLD.layers.sealed[0]
+    ex.done = [{"method": ID, "symbol": "EURUSD", "state": "closed", "decided": start + i, "closed": start + i, "r": -1.0}
+               for i in range(20)] + [{"method": ID, "symbol": "GBPUSD", "state": "open", "decided": start}]
+    run_days(Runner(tmp_path, WORLD, ex), 1)
+    stopped = json.loads((tmp_path / "live.json").read_text("utf-8"))["methods"][ID]["stopped"]
+    assert "Lệnh demo" in stopped["reason"]
+    assert ex.seen == {"GBPUSD"}  # a position that is still open keeps getting its prices
+
+
+@pytest.mark.parametrize(("block", "late"), [("absorption", True), ("stacked", True), ("trapped", True),
+                                             ("delta_thrust", False), ("delta_divergence", False)])
+def test_methods_that_need_trades_inside_bars_are_a_day_late_and_send_no_orders(tmp_path, block, late):
+    spec = GRAMMAR.normal({**SPEC, "universe": ["BTCUSD"], "setup": {"block": block}})
+    id_ = GRAMMAR.method_id(spec)
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    pipe = Pipeline(WORLD, ledger, tmp_path)
+    pipe.specs[id_] = spec
+    ledger.add("confirm", {"id": id_, "passed": True, "plan": {"risk": 0.005, "program": "x"}})
+    pipe._save(id_, "confirmation", pd.DataFrame({"r": [1.0, -1.0] * 30, "entry_ts": range(60), "exit_ts": range(60)}))
+    ledger.add("sealed_result", {"id": id_, "label": "ĐẠT"})
+    got = follow_list(pipe)[0]
+    assert got["late"] is late and got["demo"] is not late

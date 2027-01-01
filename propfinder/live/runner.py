@@ -5,8 +5,12 @@ import time
 from collections import deque
 from pathlib import Path
 
+import pandas as pd
+
 from ..files import write_json
+from ..methods.library import GRAMMAR
 from .decay import judge
+from .executor import symbols_in_use
 from .paper import Paper, signals_now
 
 log = logging.getLogger(__name__)
@@ -37,10 +41,12 @@ class Runner:
 
     def step(self, now):
         """Call every second or two."""
+        began = time.monotonic()
+        clock = lambda: now + time.monotonic() - began  # noqa: E731
         closed = (now - SETTLE) // 300 * 300
         if closed > self.bar:
             self.bar = closed
-            self._new_bar(closed)
+            self._new_bar(closed, clock)
         if self.executor:
             self._guard("Lệnh demo", lambda: self.executor.watch(now, self._bars()))
         if closed - self.paper_at >= PAPER_EVERY:
@@ -61,9 +67,10 @@ class Runner:
 
     def _bars(self):
         return {s: self.market.series(s, self.bar).bars.iloc[-3000:]
-                for s in {s for f in self._demo() for spec in f["specs"] for s in spec["universe"]}}
+                for s in {s for f in self._demo() for spec in f["specs"] for s in spec["universe"]}
+                | symbols_in_use(self.executor.trades())}
 
-    def _new_bar(self, closed):
+    def _new_bar(self, closed, clock):
         self._guard("Danh sách theo dõi", self._read_plan)
         if not self.executor:
             return
@@ -77,7 +84,16 @@ class Runner:
                         continue  # without the newest bar there is no decision
                     one = {**spec, "universe": [symbol]}
                     for wish in self._guard(symbol, lambda o=one: signals_now(self.market, o, closed)) or ():
-                        self._guard(symbol, lambda w=wish, r=f["risk"]: self.executor.submit(w, r, closed))
+                        self._guard(symbol, lambda w=wish, r=f["risk"]: self.executor.submit(w, r, closed, clock()))
+        for symbol in symbols_in_use(self.executor.trades()) - set(ready):  # a stopped method's position
+            self._guard(symbol, lambda s=symbol: self.market.refresh(s, closed))
+
+    def _demo_closed(self, f):
+        """The closed demo trades of one followed method or book, in order."""
+        ids = {GRAMMAR.method_id(spec) for spec in f["specs"]}
+        rows = [t for t in (self.executor.trades() if self.executor else ())
+                if t["state"] == "closed" and t["method"] in ids and t["decided"] >= f["start"]]
+        return pd.DataFrame({"r": [t["r"] for t in sorted(rows, key=lambda t: t["closed"])]})
 
     def _paper(self, closed):
         for symbol in {s for i in self.paper.active() for spec in self.paper.book[i]["specs"] for s in spec["universe"]}:
@@ -85,9 +101,11 @@ class Runner:
         self._guard("Lệnh giấy", lambda: self.paper.update(closed))
         for f in self.plan:
             if f["id"] in self.paper.active():
-                reason = self._guard(f["id"], lambda i=f: judge(self.paper.closed(i["id"]), i["expected"]))
-                if reason:
-                    self.paper.stop(f["id"], reason, closed)
+                for source, trades in (("Lệnh giấy", self.paper.closed(f["id"])), ("Lệnh demo", self._demo_closed(f))):
+                    reason = self._guard(f["id"], lambda t=trades, e=f["expected"]: judge(t, e))
+                    if reason:
+                        self.paper.stop(f["id"], f"{source}: {reason}", closed)
+                        break
 
     def _write(self, now):
         methods = {}
@@ -96,7 +114,7 @@ class Runner:
             rows = t.iloc[-SHOWN:][["symbol", "side", "entry_ts", "exit_ts", "entry", "stop", "exit", "r", "reason"]]
             going = self.paper.open(f["id"])
             methods[f["id"]] = {
-                "label": f["label"], "demo": f["demo"], "start": f["start"], "risk": f["risk"],
+                "label": f["label"], "demo": f["demo"], "late": f.get("late", False), "start": f["start"], "risk": f["risk"],
                 "expected": f["expected"]["mean"], "stopped": self.paper.book[f["id"]]["stopped"],
                 "paper": rows.to_dict("records"),
                 "open": going[["symbol", "side", "entry_ts", "entry", "stop", "r"]].to_dict("records")}

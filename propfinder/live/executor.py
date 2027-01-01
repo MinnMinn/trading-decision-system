@@ -11,9 +11,10 @@ from pathlib import Path
 from ..data.mt5 import to_server
 from ..engine import FLAT_MINUTE, MIN_STOP_SPREADS
 from .broker import Refused, Unclear
-from .guards import Order, loss_at_stop, volume_for
+from .guards import Order, loss_at_stop, volume_for, worst_fill
 
 GIVE_UP = 60  # seconds until an order that left no trace counts as never sent
+LATE = 30  # seconds after its bar closed until a signal is too old to act on
 _LIVE = {"intent", "unknown", "resting", "open"}
 
 
@@ -55,6 +56,8 @@ class Executor:
 
     # ---- journal ----
     def _apply(self, e):
+        if e["key"] not in self.book and "decided" not in e:
+            return  # about an order that no signal made, such as the one of demo-check
         r = self.book.setdefault(e["key"], {"state": "new"})
         r.update({k: v for k, v in e.items() if k != "event"})
         r["state"] = {"intent": "intent", "sent": "resting" if e.get("resting") else "open", "moved": r["state"],
@@ -93,8 +96,9 @@ class Executor:
             return "đang có file STOP"
         return self.brakes.refuse(new_risk, open_risk) or self.calendar.refuse(symbol, now)
 
-    def submit(self, wish, risk, now):
-        """Act on a signal decided at the bar that closed at `now`."""
+    def submit(self, wish, risk, now, clock=None):
+        """Act on a signal decided at the bar that closed at `now`; `clock` is the time it is now."""
+        clock = now if clock is None else clock
         d = self._describe(wish, risk, now)
         if d["key"] in self.book:
             return
@@ -106,7 +110,9 @@ class Executor:
                     self._note("cancelled", h.key, now, reason="có tín hiệu mới hơn")
             if any(r["state"] in _LIVE for r in same):
                 return
-            order, target, limit = self._build(wish, risk, now)
+            if clock - now > LATE:
+                raise Refused("tín hiệu đến muộn, giá đã cũ")
+            order, target, limit = self._build(wish, risk, clock)
         except (Refused, Unclear, RuntimeError) as e:
             self._note("refused", reason=str(e)[:200], **d)
             return
@@ -136,14 +142,16 @@ class Executor:
         if side * (target - entry) <= 0:
             raise Refused("giá đã vượt qua mục tiêu")
         equity, spec = self.broker.account().equity, self.broker.spec(wish.symbol)
-        volume = volume_for(risk, entry, wish.stop, equity, spec)
+        order = Order(wish.symbol, side, 0.0, entry, wish.stop)
+        worst = order if limit else worst_fill(order)
+        volume = volume_for(risk, worst.entry, wish.stop, equity, spec)
         if not volume:
             raise Refused("tài khoản quá nhỏ cho khối lượng tối thiểu")
-        order = Order(wish.symbol, side, volume, entry, wish.stop)
-        reason = self._blocked(wish.symbol, now, loss_at_stop(order, spec) / equity, self._open_risk(equity))
+        lose = loss_at_stop(worst._replace(volume=volume), spec) / equity
+        reason = self._blocked(wish.symbol, now, lose, self._open_risk(equity))
         if reason:
             raise Refused(reason)
-        return order, target, limit
+        return order._replace(volume=volume), target, limit
 
     # ---- looking after ----
     def watch(self, now, bars):
@@ -154,7 +162,8 @@ class Executor:
         positions = {h.ticket: h for h in self.broker.positions()}
         resting = {h.ticket: h for h in self.broker.resting()}
         keys = {h.key: h.ticket for h in [*positions.values(), *resting.values()]}
-        for r in [r for r in self.book.values() if r["state"] in _LIVE]:
+        # One given up on may still turn up, and then needs the same care as any other.
+        for r in [r for r in self.book.values() if r["state"] in _LIVE or r["state"] == "lost" and r["key"] in keys]:
             ticket = keys.get(r["key"], r.get("ticket"))
             if ticket in positions:
                 if r["state"] != "open" or "opened" not in r:
@@ -220,5 +229,5 @@ class Executor:
         return len(self.broker.resting()) + len(self.broker.positions())
 
 
-def symbols_in_use(executor):
-    return sorted({r["symbol"] for r in executor.book.values() if r["state"] in _LIVE})
+def symbols_in_use(trades):
+    return {r["symbol"] for r in trades if r["state"] in _LIVE}

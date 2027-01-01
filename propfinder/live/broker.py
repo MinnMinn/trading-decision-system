@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 from ..data.mt5 import SPEC_FIELDS, TerminalError, to_server
 from ..instruments import INSTRUMENTS
-from .guards import Order, refuse
+from .guards import SLACK, Order, refuse, worst_fill
 
 MAGIC = 770_077  # marks this system's orders; anything else in the account is left alone
 _DONE = {10008, 10009, 10010}  # placed, done, done in part
@@ -82,7 +82,8 @@ class Broker:
 
     def place(self, order: Order, target, key, limit=False, expires=None):
         """Send an order with its stop attached. Returns the ticket."""
-        reason = refuse(order, self.account(), self.spec(order.symbol))
+        spec = self.spec(order.symbol)
+        reason = refuse(order if limit else worst_fill(order), self.account(), spec)
         if reason:
             raise Refused(reason)
         digits, t = self.info(order.symbol).digits, self.t
@@ -93,7 +94,8 @@ class Broker:
                         "type": t.ORDER_TYPE_BUY_LIMIT if order.side > 0 else t.ORDER_TYPE_SELL_LIMIT,
                         "type_time": t.ORDER_TIME_SPECIFIED, "expiration": int(to_server([expires])[0])}
         else:
-            request |= {"action": t.TRADE_ACTION_DEAL, "type_filling": t.ORDER_FILLING_IOC, "deviation": 20,
+            slack = int(SLACK * abs(order.entry - order.stop) / spec["point"] + 1e-6)
+            request |= {"action": t.TRADE_ACTION_DEAL, "type_filling": t.ORDER_FILLING_IOC, "deviation": slack,
                         "type": t.ORDER_TYPE_BUY if order.side > 0 else t.ORDER_TYPE_SELL,
                         "type_time": t.ORDER_TIME_GTC}
         return self._send(request)

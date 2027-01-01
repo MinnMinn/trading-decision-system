@@ -8,8 +8,15 @@ class BadData(ValueError):
     """The bytes are not what this source publishes."""
 
 
+class HttpsOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://"):
+            raise BadData(f"redirected away from https: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _open(request, timeout):
-    return urllib.request.urlopen(request, timeout=timeout)  # fetch() has checked the scheme
+    return urllib.request.build_opener(HttpsOnly).open(request, timeout=timeout)  # fetch() has checked the scheme
 
 
 def fetch(url, max_bytes, timeout=60, opener=_open, into=None):

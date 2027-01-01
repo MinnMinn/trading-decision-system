@@ -211,6 +211,7 @@ function detail(m) {
     [m.full?.median_days ? num(m.full.median_days) + ' ngày' : '–', 'Thời gian qua bài thi (trung vị)']];
   $('detail').innerHTML = `<h2 style="margin-top:36px">${esc(m.name)}</h2><p>${tag(m.label)} <span class="src">Backtest</span></p><p>${esc(m.text)}</p>`
     + (m.reasons.length ? `<p class="soft">Lý do bị loại: ${esc(m.reasons.join('; '))}.</p>` : '')
+    + (m.label === 'Ứng viên' ? '<p class="soft">Tỉ lệ pass dưới đây là của cách chạy tốt nhất trong 24 cách đã so trên cùng dữ liệu, nên thường đẹp hơn thực tế. Chỉ dữ liệu niêm phong mới quyết định.</p>' : '')
     + (m.waiting ? '<p class="soft">Đang chờ đủ giá mới để mở bài thi cuối: cần ít nhất 60 lệnh và 90 ngày.</p>' : '')
     + `<div class="nums">${facts.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div><p class="small soft">Tính từ phần “${esc(k.name.toLowerCase())}”.</p>
     <div class="two"><div><h3>Lãi cộng dồn qua từng phần dữ liệu (R)</h3><svg id="curve" height="${m.programs.length ? 440 : 280}" role="img" aria-label="Đường lãi cộng dồn"></svg></div>
@@ -283,7 +284,7 @@ function live() {
     + (!l ? '<p class="empty">Phần theo dõi giá mới chưa chạy.</p>' : !list.length ? '<p class="empty">Chưa có ứng viên nào để chạy giấy.</p>'
     : rows(['Phương pháp', 'Nhãn', 'Đã đóng', 'Tổng', 'Mỗi lệnh', 'Dự kiến'], list.map(([id, m]) => {
       const t = m.paper.reduce((x, y) => x + y.r, 0), n = m.paper.length;
-      return `<tr><td><b>${esc(names[id] || id)}</b><br>${m.stopped ? `<small class="down">Đã dừng: ${esc(m.stopped.reason)}</small>` : `<small class="soft">từ ${day(m.start)}, đang mở ${m.open.length}</small>`}</td><td data-l="Nhãn">${tag(m.label)}</td><td data-l="Đã đóng">${num(n)}</td><td data-l="Tổng" class="${n ? tone(t) : ''}">${n ? r(t) : '–'}</td><td data-l="Mỗi lệnh">${n ? r(t / n) : '–'}</td><td data-l="Dự kiến">${r(m.expected)}</td></tr>`;
+      return `<tr><td><b>${esc(names[id] || id)}</b><br>${m.stopped ? `<small class="down">Đã dừng: ${esc(m.stopped.reason)}</small>` : `<small class="soft">từ ${day(m.start)}, đang mở ${m.open.length}</small>`}${m.late ? '<br><small class="soft">Footprint trực tiếp chưa có: kết quả chậm một ngày, chưa gửi lệnh demo</small>' : ''}</td><td data-l="Nhãn">${tag(m.label)}</td><td data-l="Đã đóng">${num(n)}</td><td data-l="Tổng" class="${n ? tone(t) : ''}">${n ? r(t) : '–'}</td><td data-l="Mỗi lệnh">${n ? r(t / n) : '–'}</td><td data-l="Dự kiến">${r(m.expected)}</td></tr>`;
     }).join('')));
   const gauge = (n, v, max) => `<div style="margin:12px 0"><div class="small">${n}: ${num(Math.max(0, v) * 100, 2)}%, dừng ở ${num(max * 100, 1)}%</div><div class="gauge"><i style="width:${Math.min(100, Math.max(0, v) / max * 100)}%"></i></div></div>`;
   $('demo').innerHTML = (a ? `<p>${a.blocked ? `<b class="down">Chưa gửi lệnh được:</b> ${esc(a.blocked)}` : '<b class="up">Sẵn sàng gửi lệnh demo</b>'}</p>${a.day_loss == null ? '' : gauge('Lỗ hôm nay', a.day_loss, .025) + gauge('Lỗ tổng', a.total_loss, .08)}` : '')

@@ -8,7 +8,7 @@ from .instruments import INSTRUMENTS
 class Costs(NamedTuple):
     commission: float  # both sides together
     slip: float  # extra loss on market and stop fills, in spreads
-    swap_long: float  # credited per night, usually negative
+    swap_long: float  # charged per night, never above zero
     swap_short: float
     triple: int  # weekday charged for three nights, Monday is 0
 
@@ -33,4 +33,6 @@ def for_symbol(root, symbol, price):
         swaps = [spec[k] / 100 / 360 for k in ("swap_long", "swap_short")]
     else:
         raise ValueError(f"{symbol}: swap mode {spec['swap_mode']} is not understood, so its cost is unknown")
+    # A credit would rest on today's interest rates, which say nothing about the ten years before.
+    swaps = [min(s, 0.0) for s in swaps]
     return Costs(COMMISSION[kind], SLIP, *swaps, (spec["swap_rollover3days"] - 1) % 7)

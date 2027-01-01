@@ -72,6 +72,8 @@ def delta_thrust(ctx, z):
                   ctx.l, ctx.h, target_up=ctx.c + 3 * ctx.atr, target_down=ctx.c - 3 * ctx.atr)
 
 
+INSIDE_BARS = {"absorption", "stacked", "trapped"}  # need the trades at each price, which are published a day later
+
 SETUPS = {
     "absorption": Block("footprint", absorption, {"share": (0.5, 0.4, 0.6), "z": (1.0, 0.0, 2.0)}, "aggressor"),
     "stacked": Block("footprint", stacked, {"levels": (4, 3, 5), "entry": ("market", "pullback")}, "aggressor"),

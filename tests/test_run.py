@@ -184,3 +184,20 @@ def test_a_new_supervisor_waits_for_the_old_one_to_leave(tmp_path):
         release.set()
     assert began.wait(5)
     t.join()
+
+
+def test_waiting_methods_are_looked_at_after_every_start(tmp_path):
+    from types import SimpleNamespace
+    calls = []
+    loop = SimpleNamespace(market=SimpleNamespace(now=86400, forget=lambda: calls.append("forget")),
+                           pipe=SimpleNamespace(retry_waiting=lambda: calls.append("retry")))
+    look = run.NewDay(loop, tmp_path)
+    look()
+    assert not calls  # nothing downloaded yet
+    (tmp_path / "pulled.json").write_text('{"day": 86400}')
+    look()
+    look()
+    assert calls == ["forget", "retry"]
+    (tmp_path / "pulled.json").write_text('{"day": 172800}')
+    look()
+    assert calls.count("retry") == 2 and loop.market.now == 172800

@@ -130,3 +130,11 @@ def test_a_failed_call_says_why(monkeypatch):
                         lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "Error: out of memory\n"))
     with pytest.raises(RuntimeError, match="mã 1.*out of memory"):
         ideas.ask("x")
+
+
+def test_ideas_never_learn_how_methods_did_on_confirmation_data(loop):
+    spec = GRAMMAR.normal(idea(9)["spec"])
+    loop.pipe.run(spec)
+    before = prompt(loop)
+    loop.ledger.add("confirm", {"id": GRAMMAR.method_id(spec), "passed": False, "metrics": {}})
+    assert prompt(loop) == before

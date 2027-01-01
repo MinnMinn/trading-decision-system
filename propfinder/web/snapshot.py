@@ -134,7 +134,7 @@ def research(pipe):
         dots = [plain[i] for i in keep] + [d for d in dots if d[3]]
     results = ledger.of_kind("sealed_result")
     return _round({
-        "made": time.time(), "families": families, "methods": methods, "dots": dots,
+        "made": int(time.time()), "families": families, "methods": methods, "dots": dots,
         "funnel": {"tried": len(trials), "discovery": sum(t["passed"] for t in trials),
                    "confirm": len(pipe.confirmed), "sealed": len(results),
                    "passed": sum(r["data"]["label"] == "ĐẠT" for r in results)},

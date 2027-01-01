@@ -70,3 +70,8 @@ def test_pms_12_pass_gate_missing_one_is_not_a_pass(m, full, half, label, why):
     v = verdict(m, full, half, alpha=0.01)
     assert v.label == label
     assert any(why in r for r in v.reasons)
+
+
+def test_earlier_research_counts_as_trials():
+    from propfinder.splits import PRIOR_RESEARCH
+    assert confirm_alpha(0) == pytest.approx(0.05 / (1 + sum(p["tests"] for p in PRIOR_RESEARCH) / 1000))

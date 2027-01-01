@@ -31,6 +31,22 @@ def _read(path, default):
         return default
 
 
+class NewDay:
+    """Moves the research clock once a day's prices are downloaded, and on every start finishes what was interrupted."""
+
+    def __init__(self, loop, state):
+        self.loop, self.state, self.seen = loop, state, None
+
+    def __call__(self):
+        pulled = _read(self.state / "pulled.json", {}).get("day", 0)
+        if not pulled or pulled == self.seen:
+            return
+        self.loop.market.now = pulled  # sealed data grows only once its day is downloaded
+        self.loop.market.forget()
+        self.loop.pipe.retry_waiting()
+        self.seen = pulled
+
+
 # ---- the programs ----
 def search(state):
     """The endless search and everything derived from its ledger."""
@@ -50,14 +66,7 @@ def search(state):
             write_json(state / "snapshot.json", research(loop.pipe))
             shown[:] = [version]
 
-    def new_day():
-        pulled = _read(state / "pulled.json", {}).get("day", 0)
-        if pulled and pulled != loop.market.now:
-            loop.market.now = pulled  # sealed data grows only once its day is downloaded
-            loop.market.forget()
-            loop.pipe.retry_waiting()
-
-    for name, every, chore in (("Ngày mới", 300, new_day), ("Ghép bộ", 600, loop.pipe.assemble_books),
+    for name, every, chore in (("Ngày mới", 300, NewDay(loop, state)), ("Ghép bộ", 600, loop.pipe.assemble_books),
                                ("Danh sách theo dõi", 60, lambda: write_json(state / "follow.json", follow_list(loop.pipe))),
                                ("Ý tưởng", 5, lambda: ideas.tick(time.time())), ("Trang", 2, snapshot)):
         loop.chores[name] = [every, chore, 0.0]
@@ -95,9 +104,12 @@ def live(state):
 
     trader, terminal = executor(state)
     market = LiveMarket(DATA, source(terminal), int(time.time()) // DAY * DAY - WARM_UP)
-    runner, calendar_at = Runner(state, market, trader, lambda now: describe(trader, now)), 0
+    runner, calendar_at, pulled = Runner(state, market, trader, lambda now: describe(trader, now)), 0, None
     while True:
         now = time.time()
+        if (day := _read(state / "pulled.json", {}).get("day")) != pulled:
+            pulled = day
+            market.forget()  # the files now hold the finished day, with the trades inside its bars
         if now >= calendar_at:
             calendar_at = now + (3600 if trader.calendar.refresh(now) else 300)
         runner.step(now)

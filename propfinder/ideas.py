@@ -62,12 +62,12 @@ def _line(record):
 
 
 def prompt(loop):
-    """The blocks, what has been learned so far, and the task."""
+    """The blocks, the discovery results so far, and the task. How methods did on confirmation data stays out, or new
+    ideas would be shaped by the data that is to judge them."""
     ledger = loop.ledger
     tried = [r for r in ledger.of_kind("trial") if (r["data"].get("metrics") or {}).get("trades", 0) >= 100]
     best = sorted(tried, key=lambda r: r["data"]["metrics"]["p"])[:25]
     worst = sorted(tried, key=lambda r: r["data"]["metrics"]["expectancy"])[:8]
-    confirmed = {r["data"]["id"]: r["data"]["passed"] for r in ledger.of_kind("confirm")}
     setups = {n: {"family": b.family, "needs_real_trades": bool(b.needs), "params": b.params}
               for n, b in GRAMMAR.setups.items()}
     filters = {n: {"needs_real_trades": bool(b.needs), "params": b.params} for n, b in GRAMMAR.filters.items()}
@@ -85,8 +85,7 @@ def prompt(loop):
         'FORM {"tf":..,"universe":[..],"setup":{"block":..,<params>},"filters":[{"block":..,<params>}],'
         '"stop":{"kind":..,<params>},"target":{"kind":..,<params>},"exit":{<params>}}',
         f"\n{ledger.trials} methods were tried on discovery data. Lowest p first:", *map(_line, best),
-        "\nWorst average result:", *map(_line, worst),
-        "\nChecked on later, unseen data (true = held up): " + say(confirmed)])
+        "\nWorst average result:", *map(_line, worst)])
 
 
 class Ideas:

@@ -39,7 +39,7 @@ class FakeTerminal:
         self.asked = []
 
     def account_info(self):
-        return SimpleNamespace(login=531299123, server="FTMO-Demo", trade_mode=0, name="Somebody")
+        return SimpleNamespace(login=424242, server="FTMO-Demo", trade_mode=0, name="Somebody")
 
     def symbol_select(self, name, on):
         return True
@@ -78,7 +78,7 @@ def test_sec_2_no_account_number_in_logs_or_files(tmp_path, caplog):
     mt5.pull_bars(FakeTerminal(), Store(tmp_path), "EURUSD", 2023, 2023, np.full(24, 1e-4), price=1.15)
     text = caplog.text + "".join(p.read_text("utf-8") for p in tmp_path.rglob("*.json"))
     assert caplog.records
-    assert "531299123" not in text and "Somebody" not in text
+    assert "424242" not in text and "Somebody" not in text
 
 
 def test_pms_1_data_normalized_hourly_spread_from_ticks():

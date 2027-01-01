@@ -64,6 +64,7 @@ def stage(folder, *steps):
 def test_pms_29_labels_follow_the_evidence(tmp_path):
     stage(tmp_path, "weak", "unconfirmed", "confirmed", "TRƯỢT", "ĐẠT")
     got = research(stage_again(tmp_path))
+    assert abs(got["made"] - time.time()) < 60  # the page redraws when this changes, so it must be exact
     by = {m["id"]: m for m in got["methods"]}
     ids = [GRAMMAR.method_id(spec(h)) for h in (10, 2, 3, 4, 8)]
     assert ids[0] not in by

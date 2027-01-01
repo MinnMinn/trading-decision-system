@@ -71,19 +71,20 @@ def test_book_takes_independent_methods_and_skips_copies():
     assert "b" in got and len({"a", "a2"} & set(got)) == 1
 
 
-def test_sealed_prices_are_never_read_before_the_opening(tmp_path):
-    seen = []
+def test_sealed_prices_are_read_only_after_a_passed_confirmation(tmp_path):
+    early, late = [], []
 
     class Watched(World):
         def series(self, symbol, end):
-            seen.append(end)
+            if end > self.layers.confirmation[1]:
+                passed = [r for r in pipe.ledger.of_kind("confirm") if r["data"]["passed"]]
+                (late if passed else early).append(end)
             return super().series(symbol, end)
 
-    w = Watched(3)
-    pipe = Pipeline(w, Ledger(tmp_path / "l.jsonl"), tmp_path)
-    pipe.run(GRAMMAR.normal({"tf": "15m", "universe": ["EURUSD"], "setup": {"block": "sweep"},
+    pipe = Pipeline(Watched(1, edge=2e-4), Ledger(tmp_path / "l.jsonl"), tmp_path)
+    pipe.run(GRAMMAR.normal({"tf": "15m", "universe": ["EURUSD"], "setup": {"block": "clock", "hour": 10},
                              "stop": {"kind": "atr"}, "target": {"kind": "rr"}}))
-    assert seen and max(seen) <= w.layers.confirmation[1]
+    assert late and not early  # the method got as far as sealed data, and not a moment sooner
 
 
 class Glitchy(World):

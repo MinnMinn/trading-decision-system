@@ -81,6 +81,7 @@ def test_costs_come_from_the_terminal_spec(tmp_path):
                                    "swap_rollover3days": 3})
     c = for_symbol(tmp_path, "EURUSD", price=1.1)
     assert c.swap_long == pytest.approx(-7.7e-5 / 1.1)
+    assert c.swap_short == 0.0  # today's credit says nothing about the years before
     assert c.triple == 2  # MT5 counts from Sunday, Python from Monday
     assert c.commission > 0
     coin = for_symbol(tmp_path, "XRPUSD", price=0.5)  # research only: charged like the broker's other coins
