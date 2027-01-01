@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "verify": {
+    "tiers": {
+      "fast": {
+        "cmd": ".venv\\Scripts\\python -m ruff check propfinder tests && gitleaks dir propfinder --no-banner && gitleaks dir tests --no-banner && .venv\\Scripts\\python -m pytest --junitxml=reports/junit.xml",
+        "junit": "reports/*.xml"
+      }
+    },
+    "guardrails": {
+      "lint": "ruff",
+      "secrets": "gitleaks",
+      "mutation": "none — no maintained Python mutation tool runs on Windows; null-data, planted-edge and independent-engine tests stand in"
+    }
+  }
+}
