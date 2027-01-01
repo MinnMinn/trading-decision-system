@@ -49,8 +49,8 @@ Files: propfinder/footprint.py, tests/test_footprint.py
 ## T7: Engine từng lệnh có chi phí thật
 Blocked by: T2
 Covers: PMS-10
-- [ ] Kết quả khớp bộ tính độc lập trên 1000 chuỗi giá ngẫu nhiên
-- [ ] Chạm stop lẫn target trong một nến được tính là stop
+- [x] Kết quả khớp bộ tính độc lập trên 1000 chuỗi giá ngẫu nhiên
+- [x] Chạm stop lẫn target trong một nến được tính là stop
 Test: python -m pytest tests/test_engine.py
 Files: propfinder/engine.py, propfinder/costs.py, tests/test_engine.py
 
