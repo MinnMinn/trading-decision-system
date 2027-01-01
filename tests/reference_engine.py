@@ -12,6 +12,11 @@ def server_clock(ts):
     return day, (day - 1) % 7, ((ny.hour - 17) % 24) * 60 + ny.minute
 
 
+def day_over(bars, k):
+    day, _, minute = server_clock(bars[k]["ts"])
+    return minute >= 23 * 60 + 45 or (k > 0 and server_clock(bars[k - 1]["ts"])[0] != day)
+
+
 def nights(before, after, triple):
     total = 0
     for day in range(server_clock(before)[0], server_clock(after)[0]):
@@ -55,7 +60,7 @@ def _enter(bars, i, o, cost, intraday, step, orders):
         j = i + 1
         b = bars[j]
         late = b["ts"] - bars[i]["ts"] > 2 * step
-        if late or (intraday and server_clock(b["ts"])[2] >= 23 * 60 + 45):
+        if late or (intraday and day_over(bars, j)):
             return None
         slip = cost["slip"] * b["spread"]
         return j, b["open"] + b["spread"] + slip if up else b["open"] - slip
@@ -63,7 +68,7 @@ def _enter(bars, i, o, cost, intraday, step, orders):
         b = bars[j]
         if any(k in orders for k in range(i + 1, j)):
             return None  # cancelled when a newer order was given
-        if intraday and server_clock(b["ts"])[2] >= 23 * 60 + 45:
+        if intraday and day_over(bars, j):
             return None
         if up and b["low"] + b["spread"] < o["limit"]:
             return j, min(o["limit"], b["open"] + b["spread"])
@@ -81,7 +86,7 @@ def _manage(bars, j, o, price, risk, target, cost, intraday, max_hold, breakeven
         first, high, low = b["open"] + add, b["high"] + add, b["low"] + add
         if k > j:
             held += nights(bars[k - 1]["ts"], b["ts"], cost["triple"])
-            if (intraday and server_clock(b["ts"])[2] >= 23 * 60 + 45) or k - j >= max_hold:
+            if (intraday and day_over(bars, k)) or k - j >= max_hold:
                 out = first - slip if up else first + slip
                 return k, out, "time", held, max(worst, price - first if up else first - price)
         if (low <= stop) if up else (high >= stop):

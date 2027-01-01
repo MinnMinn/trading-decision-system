@@ -123,3 +123,15 @@ def test_pms_4_no_lookahead_noise_pays_nothing():
     t = {k: r.mean() / r.std() * np.sqrt(len(r)) for k, r in ((k, pd.concat(v)) for k, v in found.items())}
     assert len(t) >= 50
     assert max(t.values()) < 4, sorted(t.items(), key=lambda x: -x[1])[:5]
+
+
+def test_pms_10_engine_parity_day_trades_end_when_a_market_closes_early(make_bars):
+    """European indices stop quoting before 23:45 broker time, so the day ends at the next day's first price."""
+    first = make_bars([100.0] * 30, start="2024-06-03T17:30:00Z")
+    second = make_bars([103.0] * 30, start="2024-06-04T06:00:00Z")
+    bars = pd.concat([first, second], ignore_index=True)
+    got = simulate(bars, one(60, 3, 1, stop=99.0, rr=9.0), FREE, Rules())
+    assert got.reason.tolist() == ["time"] and got.exit_i.tolist() == [30] and got.r.tolist() == [3.0]
+    o = one(60, 28, 1, stop=98.0, rr=9.0)
+    o.limit[28], o.valid[28] = 200.0, 10
+    assert simulate(bars.iloc[:60], o, FREE, Rules()).entry_i.tolist() == [29]

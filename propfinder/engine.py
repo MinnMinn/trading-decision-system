@@ -13,7 +13,8 @@ from .data.mt5 import to_server
 
 STEP = 300
 MIN_STOP_SPREADS = 5.0
-FLAT_MINUTE = 23 * 60 + 45  # broker day; intraday positions are closed 15 minutes before it ends
+FLAT_MINUTE = 23 * 60 + 45  # broker day; intraday positions are closed 15 minutes before it ends, or at
+# the next day's first price where the market closes earlier
 REASONS = np.array(["stop", "target", "time", "end"])
 NEVER = 10**9
 
@@ -43,7 +44,7 @@ def calendar(ts, triple):
     """(may not hold intraday here, swap nights charged on arriving at this bar)."""
     wall = to_server(ts)
     day = wall // 86400
-    flat = wall % 86400 // 60 >= FLAT_MINUTE
+    flat = (wall % 86400 // 60 >= FLAT_MINUTE) | (np.diff(day, prepend=day[0]) > 0)
     first = int(day[0])
     span = np.arange(first, int(day[-1]) + 1)
     weekday = (span + 3) % 7
