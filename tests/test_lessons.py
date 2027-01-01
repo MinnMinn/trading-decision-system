@@ -100,3 +100,16 @@ def test_trials_carry_their_review_and_the_page_and_claude_see_the_hours(tmp_pat
 
     Searching.pipe = pipe
     assert "london_close" in prompt(Searching).split("time window")[1]
+
+
+def test_most_new_methods_aim_for_three_times_the_risk_or_more(tmp_path):
+    """Asked for by the owner on 2027-01-01. The rest keeps other targets, so that the preference can be checked."""
+    loop = Loop(lambda: World(1), tmp_path, workers=1)
+    loop.starters = []
+    for s in (spec(), spec(tf="15m")):  # promising 2R methods, whose new versions would inherit the 2R
+        loop.pipe.take({"id": GRAMMAR.method_id(s), "family": "breakout", "spec": s, "passed": False,
+                        "metrics": {"trades": 400, "p": 0.05, "expectancy": 0.02}}, None)
+    got = [loop._generate() for _ in range(600)]
+    far = np.mean([s["target"].get("rr", 0) >= 3 for s in got])
+    assert 0.65 < far < 0.9
+    assert all(GRAMMAR.normal(s) == s for s in got)

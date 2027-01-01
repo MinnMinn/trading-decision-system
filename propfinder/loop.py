@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from .files import write_json
-from .grammar import SpecError
+from .grammar import TARGETS, SpecError
 from .ledger import Ledger
 from .lessons import fixes
 from .lock import single_instance
@@ -22,6 +22,7 @@ WEIGHTS = {"ict": 0.2, "wyckoff": 0.2, "footprint": 0.2, "trend": 0.1, "breakout
            "session": 0.1}
 LEARN = 0.5  # share of choices guided by earlier trials; the rest stays blind, or a wrong lesson would never be undone
 OPTIONS = 4  # candidates a guided choice picks the most promising from
+FAR, FAR_SHARE = 3.0, 0.7  # the owner's preference (2027-01-01): this share of new methods aims for 3R or more
 REFINE = 0.5  # share of generated methods that are new versions of a promising setup
 
 
@@ -73,9 +74,16 @@ class Loop:
         return self._choose(lambda: GRAMMAR.sample(self.rng, family))
 
     def _choose(self, make):
-        if self.rng.random() >= LEARN:
-            return make()
-        return max((make() for _ in range(OPTIONS)), key=self.pipe.memory.score)
+        options = [make() for _ in range(OPTIONS if self.rng.random() < LEARN else 1)]
+        if self.rng.random() < FAR_SHARE:
+            options = [self._aim_far(s) for s in options]
+        return max(options, key=self.pipe.memory.score)
+
+    def _aim_far(self, spec):
+        far = [rr for rr in TARGETS["rr"]["rr"] if rr >= FAR]
+        if spec["target"].get("rr", 0) >= FAR:
+            return spec
+        return GRAMMAR.normal(spec | {"target": {"kind": "rr", "rr": far[self.rng.integers(len(far))]}})
 
     def next_job(self):
         """Ideas first, then the starting library, then generated methods. Never one that is known or running."""
