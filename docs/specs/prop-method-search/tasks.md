@@ -65,8 +65,8 @@ Files: propfinder/grammar.py, tests/test_grammar.py
 ## T9: Nhóm ICT, Wyckoff, Footprint
 Blocked by: T6, T8
 Covers: PMS-4
-- [ ] Mỗi khối tín hiệu tìm đúng mẫu hình dựng sẵn
-- [ ] Đổi dữ liệu tương lai không làm đổi tín hiệu cũ
+- [x] Mỗi khối tín hiệu tìm đúng mẫu hình dựng sẵn
+- [x] Đổi dữ liệu tương lai không làm đổi tín hiệu cũ
 Test: python -m pytest tests/test_methods_core.py
 Files: propfinder/methods/ict.py, propfinder/methods/wyckoff.py, propfinder/methods/orderflow.py, tests/test_methods_core.py
 
