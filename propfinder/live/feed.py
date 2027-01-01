@@ -57,17 +57,19 @@ class LiveMarket(StoreMarket):
 
     def refresh(self, symbol, now):
         """Take in what closed since the last look. True when the bar that just closed is there."""
-        have = self.series(symbol, 2**40)
-        last, newest = int(have.bars.ts.iloc[-1]), now // 300 * 300 - 300
-        if last < newest:
-            new = self.get(symbol, last + 300)
+        newest = now // 300 * 300 - 300
+        while (last := int(self.series(symbol, 2**40).bars.ts.iloc[-1])) < newest:
+            new = self.get(symbol, last + 300)  # one reply may not reach the present
             new = new[(new.ts > last) & (new.ts <= newest)]
-            if len(new):
-                new = self.priced(symbol, new.copy())
-                bars = pd.concat([have.bars, new[COLUMNS]], ignore_index=True)
-                fp = have.footprint
-                if fp is not None:
-                    fp = fp.set_index("ts").reindex(bars.ts).reset_index()
-                self._series[symbol] = have._replace(bars=bars, footprint=fp)
-                last = int(bars.ts.iloc[-1])
+            if not len(new):
+                break
+            self._append(symbol, new.copy())
         return last == newest
+
+    def _append(self, symbol, new):
+        have = self.series(symbol, 2**40)
+        bars = pd.concat([have.bars, self.priced(symbol, new)[COLUMNS]], ignore_index=True)
+        fp = have.footprint
+        if fp is not None:
+            fp = fp.set_index("ts").reindex(bars.ts).reset_index()
+        self._series[symbol] = have._replace(bars=bars, footprint=fp)

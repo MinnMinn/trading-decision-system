@@ -143,7 +143,7 @@ def test_live_bars_continue_the_stored_history_with_closed_bars_only(stored):
 
     def source(symbol, since):
         asked.append(since)
-        ts = np.arange(since, last + 1801, 300)
+        ts = np.arange(since, last + 1801, 300)[:2]  # a short reply, so several are needed
         return pd.DataFrame({"ts": ts, **dict.fromkeys(("open", "high", "low", "close"), 1.2), "volume": 1.0,
                              "buy": np.nan, "sell": np.nan})
 
@@ -151,7 +151,7 @@ def test_live_bars_continue_the_stored_history_with_closed_bars_only(stored):
     now, before = last + 1504, len(m.series("EURUSD", 2**40).bars)
     assert m.refresh("EURUSD", now)
     got = m.series("EURUSD", now).bars
-    assert asked == [last + 300]
+    assert asked == [last + 300, last + 900]
     assert got.ts.iloc[-1] == last + 1200 and len(got) == before + 4
     assert got.spread.iloc[-1] == pytest.approx(2e-5 * 1.2 / 1.1)
     assert not m.refresh("EURUSD", now + 7200)  # the newest bar is missing, so nothing may be decided
