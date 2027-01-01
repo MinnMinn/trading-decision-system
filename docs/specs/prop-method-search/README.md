@@ -1,5 +1,5 @@
 ---
-status: verified
+status: integrated
 key: PMS
 branch: feat/prop-method-search
 security: required
