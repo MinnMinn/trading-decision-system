@@ -1,4 +1,4 @@
-"""Fill data/market. Every step resumes where it stopped: python -m propfinder.data.pull mt5|klines|footprints"""
+"""Fill data/market. Every step resumes where it stopped: python -m propfinder.data.pull mt5|klines|footprints|daily"""
 import datetime as dt
 import logging
 import sys
@@ -18,12 +18,18 @@ ROOT = Path("data/market")
 log = logging.getLogger(__name__)
 
 
-def _months(first=(2020, 1)):
-    today = dt.datetime.now(dt.UTC).date()
-    y, m = first
-    while (y, m) < (today.year, today.month):
-        yield f"{y}-{m:02d}"
-        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+DAILY_FROM = dt.date(2026, 12, 1)  # older history comes in whole months
+
+
+def _periods(today=None):
+    """Every month before DAILY_FROM, then every finished day."""
+    today = today or dt.datetime.now(dt.UTC).date()
+    for month in range(2020 * 12, DAILY_FROM.year * 12 + DAILY_FROM.month - 1):
+        yield f"{month // 12}-{month % 12 + 1:02d}"
+    day = DAILY_FROM
+    while day < today:
+        yield day.isoformat()
+        day += dt.timedelta(days=1)
 
 
 def _marker(root, kind, symbol, period):
@@ -31,9 +37,9 @@ def _marker(root, kind, symbol, period):
 
 
 def _mark(path, rows):
-    """Remember a finished month. An empty recent month may simply not be published yet, so it is asked again."""
+    """Remember a finished period. An empty recent one may simply not be published yet, so it is asked again."""
     recent = (dt.datetime.now(dt.UTC) - dt.timedelta(days=75)).strftime("%Y-%m")
-    if not rows and path.name[-7:] >= recent:
+    if not rows and path.name.split("-", 1)[1][:7] >= recent:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.touch()
@@ -57,7 +63,7 @@ def pull_mt5(root=ROOT, symbols=None):
     terminal.shutdown()
 
 
-def _footprint_month(root, symbol, period):
+def _footprint_part(root, symbol, period):
     body = binance.download("aggTrades", symbol, period)
     if body is None:
         return symbol, period, 0
@@ -68,19 +74,19 @@ def _footprint_month(root, symbol, period):
 
 
 def _footprint_job(job):
-    return _footprint_month(*job)
+    return _footprint_part(*job)
 
 
-def _each_month(kind, root, symbols):
+def _each(kind, root, symbols):
     for symbol in symbols or [s for s, i in INSTRUMENTS.items() if i.binance and not i.mt5] + ["ETHUSD", "BTCUSD"]:
-        for period in _months():
+        for period in _periods():
             if not _marker(root, kind, symbol, period).exists():
                 yield symbol, period
 
 
 def pull_klines(root=ROOT, symbols=None):
     store = Store(root)
-    for symbol, period in _each_month("klines", root, symbols):
+    for symbol, period in _each("klines", root, symbols):
         n = attempt(partial(binance.pull_klines, store, symbol, period))
         _mark(_marker(root, "klines", symbol, period), n)
         log.info("klines %s %s: %d", symbol, period, n)
@@ -89,7 +95,7 @@ def pull_klines(root=ROOT, symbols=None):
 def pull_footprints(root=ROOT, symbols=None, workers=2):
     """Workers only write their own part file; this process alone merges, so no two writers share a store file."""
     store = Store(root, FOOTPRINT)
-    todo = iter([(root, s, p) for s, p in _each_month("footprints", root, symbols)])
+    todo = iter([(root, s, p) for s, p in _each("footprints", root, symbols)])
     for (_, symbol, period), got, error in stream(_footprint_job, lambda: next(todo, None), workers):
         if error:  # one bad month must not stop the rest; it is retried on the next run
             log.error("footprint %s %s failed: %s", symbol, period, error)
@@ -103,9 +109,26 @@ def pull_footprints(root=ROOT, symbols=None, workers=2):
         log.info("footprint %s %s: %d bars", symbol, period, n)
 
 
+def pull_daily(root=ROOT, symbols=None):
+    """What a new day adds. Contract terms and spreads stay as first measured, so that old results can be repeated."""
+    pull_klines(root, symbols)
+    pull_footprints(root, symbols, workers=1)
+    terminal, store = mt5.connect(), Store(root)
+    now = dt.datetime.now(dt.UTC)
+    for symbol in symbols or [s for s, i in INSTRUMENTS.items() if i.mt5]:
+        measured = np.load(root / "spreads" / f"{symbol}.npz")
+        try:
+            n = attempt(partial(mt5.pull_bars, terminal, store, symbol, (now - dt.timedelta(days=10)).year, now.year,
+                                measured["hourly"], float(measured["price"])))
+            log.info("%s: %d bars", symbol, n)
+        except mt5.TerminalError as e:
+            log.error("%s", e)
+    terminal.shutdown()
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     started = time.time()
-    {"mt5": pull_mt5, "klines": pull_klines, "footprints": pull_footprints}[sys.argv[1]](
+    {"mt5": pull_mt5, "klines": pull_klines, "footprints": pull_footprints, "daily": pull_daily}[sys.argv[1]](
         symbols=sys.argv[2:] or None)
     log.info("finished in %.0f s", time.time() - started)

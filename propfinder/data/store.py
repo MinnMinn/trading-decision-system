@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..files import replace
+
 COLUMNS = ["ts", "open", "high", "low", "close", "volume", "spread", "buy", "sell"]
 STEP = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400}
 _OLDEST = 946_684_800  # 2000-01-01
@@ -30,7 +32,7 @@ def save_array(path, df):
     tmp = path.with_name(f"{path.stem}.{os.getpid()}.tmp")
     with open(tmp, "wb") as fh:
         np.save(fh, df.to_records(index=False), allow_pickle=False)
-    os.replace(tmp, path)
+    replace(tmp, path)
 
 
 class Store:

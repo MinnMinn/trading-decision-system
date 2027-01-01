@@ -273,4 +273,4 @@ class Pipeline:
         trades.to_json(self.folder / f"{id_}.{layer}.json", orient="columns", double_precision=10)
 
     def trades(self, id_, layer):
-        return pd.read_json(self.folder / f"{id_}.{layer}.json", orient="columns", convert_dates=False)
+        return pd.read_json(self.folder / f"{id_}.{layer}.json", orient="columns")

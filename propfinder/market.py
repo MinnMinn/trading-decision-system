@@ -85,9 +85,10 @@ class Market:
 class StoreMarket(Market):
     """The downloaded history: the broker's own bars, and the exchange's for coins."""
 
-    def __init__(self, root="data/market", now=None, keep=9):
+    def __init__(self, root="data/market", now=None, keep=9, first=FIRST):
         super().__init__(keep)
-        self.root, self.now = Path(root), now
+        self.root, self.first = Path(root), first
+        self.now = now or int(time.time()) // 86400 * 86400  # one research day; the loop moves it on at midnight
         self.store, self.footprints = Store(self.root), Store(self.root, FOOTPRINT)
 
     def available(self, symbol, aggressor=False):
@@ -97,8 +98,8 @@ class StoreMarket(Market):
     def _load(self, symbol):
         inst = INSTRUMENTS[symbol]
         source = "binance" if inst.binance else "mt5"
-        bars = self.store.read(source, symbol, "5m", start=FIRST)
-        bars = usable(bars, 300, self.now or time.time())
+        bars = self.store.read(source, symbol, "5m", start=self.first)
+        bars = usable(bars, 300, time.time())
         bars = drop_phantom_closes(bars, inst.kind)
         begin = dense_start(bars, 300)
         if begin is None:
@@ -106,12 +107,19 @@ class StoreMarket(Market):
         bars = bars[bars.ts >= begin].reset_index(drop=True)
         price, fp = float(bars.close.iloc[-1]), None
         if inst.mt5:
-            measured = np.load(self.root / "spreads" / f"{symbol}.npz")
-            price = float(measured["price"])
+            price = float(np.load(self.root / "spreads" / f"{symbol}.npz")["price"])
         if inst.binance:
-            hour = bars.ts.to_numpy() // 3600 % 24
-            share = measured["hourly"][hour] / price if inst.mt5 else COIN_SPREAD
-            bars["spread"] = bars.close * share
+            bars = self.priced(symbol, bars)
             if symbol in self.footprints.symbols("binance"):
                 fp = self.footprints.read("binance", symbol, "5m").set_index("ts").reindex(bars.ts).reset_index()
         return Series(bars, fp, for_symbol(self.root, symbol, price))
+
+    def priced(self, symbol, bars):
+        """Bars with the broker's spread of that hour, scaled with price."""
+        if INSTRUMENTS[symbol].mt5:
+            measured = np.load(self.root / "spreads" / f"{symbol}.npz")
+            share = measured["hourly"][bars.ts.to_numpy() // 3600 % 24] / float(measured["price"])
+        else:
+            share = COIN_SPREAD
+        bars["spread"] = bars.close * share
+        return bars
