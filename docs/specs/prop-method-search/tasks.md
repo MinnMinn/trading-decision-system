@@ -57,8 +57,8 @@ Files: propfinder/engine.py, propfinder/costs.py, tests/test_engine.py
 ## T8: Mẫu mô tả phương pháp
 Blocked by: T7
 Covers: PMS-17
-- [ ] Bản mô tả sai mẫu bị từ chối kèm lý do
-- [ ] Hai bản mô tả tương đương có cùng mã nhận dạng
+- [x] Bản mô tả sai mẫu bị từ chối kèm lý do
+- [x] Hai bản mô tả tương đương có cùng mã nhận dạng
 Test: python -m pytest tests/test_grammar.py
 Files: propfinder/grammar.py, tests/test_grammar.py
 
