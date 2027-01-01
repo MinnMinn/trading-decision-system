@@ -28,6 +28,12 @@ def _by_day(trades):
     return pd.Series(trades.r.to_numpy()).groupby(day).sum()
 
 
+def correlation(a, b):
+    """Of the daily results of two lists of trades."""
+    daily = pd.DataFrame({"a": _by_day(a), "b": _by_day(b)}).fillna(0)
+    return float(daily.corr().fillna(0).loc["a", "b"])
+
+
 def score(trades):
     """Yearly Sharpe of daily R over calendar weekdays."""
     d = _by_day(trades)

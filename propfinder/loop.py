@@ -19,8 +19,7 @@ from .workers import stream
 log = logging.getLogger(__name__)
 WEIGHTS = {"ict": 0.2, "wyckoff": 0.2, "footprint": 0.2, "trend": 0.1, "breakout": 0.1, "reversion": 0.1,
            "session": 0.1}
-REFINE = 0.5  # share of generated methods that are neighbours of a promising one
-PROMISING_P = 0.1
+REFINE = 0.5  # share of generated methods that are new versions of a promising setup
 
 
 _market = None
@@ -45,17 +44,10 @@ class Loop:
         self.folder.mkdir(parents=True, exist_ok=True)
         self.ledger = Ledger(self.folder / "ledger.jsonl")
         self.market = factory()
-        self.pipe = Pipeline(self.market, self.ledger, self.folder)
+        self.pipe = Pipeline(self.market, self.ledger, self.folder, patient=source is None)
+        self.level = 1  # every setup gets this many shares of trials; grows when all are used up
         self.starters = [s for s in STARTERS if GRAMMAR.method_id(s) not in self.pipe.known]
-        self.promising = {}
-        for r in self.ledger.of_kind("trial"):
-            self._note(r["data"])
         self.rng = np.random.default_rng(self.ledger.trials)
-
-    def _note(self, data):
-        m = data.get("metrics") or {}
-        if m.get("trades", 0) >= 100 and m.get("p", 1) <= PROMISING_P:
-            self.promising[data["id"]] = (m["p"], data["spec"])
 
     def _testable(self, spec):
         if not hasattr(self.market, "available"):
@@ -65,9 +57,12 @@ class Loop:
 
     def _generate(self):
         family = str(self.rng.choice(list(WEIGHTS), p=list(WEIGHTS.values())))
-        near = sorted((p, i) for i, (p, s) in self.promising.items() if GRAMMAR.family(s) == family)[:20]
+        near = sorted((c["near"] for c in self.pipe.clusters.values() if c["near"]
+                       and GRAMMAR.family(c["near"][0][2]) == family and not self.pipe.spent(c["near"][0][2], self.level)),
+                      key=lambda n: n[0][:2])[:5]
         if near and self.rng.random() < REFINE:
-            return GRAMMAR.mutate(self.promising[near[self.rng.integers(len(near))][1]][1], self.rng)
+            versions = near[self.rng.integers(len(near))]
+            return GRAMMAR.mutate(versions[self.rng.integers(len(versions))][2], self.rng)
         return GRAMMAR.sample(self.rng, family)
 
     def next_job(self):
@@ -81,11 +76,14 @@ class Loop:
         for i, spec in enumerate(self.starters):
             if self._testable(spec):
                 return self._start(self.starters.pop(i))
-        for _ in range(2000):
+        for turn in range(2000):
             spec = self._generate()
             id_ = GRAMMAR.method_id(spec)
-            if id_ not in self.pipe.known and id_ not in self.running and self._testable(spec):
+            if (id_ not in self.pipe.known and id_ not in self.running and self._testable(spec)
+                    and not self.pipe.spent(spec, self.level)):
                 return self._start(spec)
+            if turn % 500 == 499:
+                self.level += 1
         return None
 
     def _start(self, spec):
@@ -141,7 +139,8 @@ class Loop:
                     self.problem(f"{GRAMMAR.method_id(spec)}: {type(error).__name__}: {error}")
                 else:
                     self._guard(partial(self.pipe.take, *got))
-                    self._note(got[0])
+                    if self.pipe.patient:
+                        self._guard(self.pipe.ripen)
                 self.status()
             self._chores()
             self.status()

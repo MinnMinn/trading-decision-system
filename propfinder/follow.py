@@ -25,6 +25,8 @@ def follow_list(pipe):
         tradable = all(s in EXECUTABLE for spec in specs for s in spec["universe"])
         late = any(spec["setup"]["block"] in INSIDE_BARS for spec in specs)
         label = labels.get(id_, "Ứng viên")
+        if id_ in pipe.proven() and label != "ĐẠT":
+            label = "Ổn định"
         out.append({**written[id_], "specs": specs, "label": label, "late": late,
                     "demo": label == "ĐẠT" and tradable and not late})
     return out

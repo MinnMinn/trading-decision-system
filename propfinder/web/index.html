@@ -73,6 +73,15 @@ footer.band{background:var(--band);color:#fff}
 </header>
 
 <section class="band">
+  <h2>Mục tiêu: 5 setup có lãi ổn định nhiều năm</h2>
+  <p class="soft">Một setup được tính khi có lãi sau phí ở cả ba phần dữ liệu, có lãi ở ít nhất 70% số năm (từ 5 năm trở lên), và kết quả đủ rõ để khó là may rủi. Các setup phải khác nhau thật. Máy tìm không ngừng, kể cả khi đã đủ 5.</p>
+  <div id="goal"></div>
+  <h3 style="margin-top:30px">Setup nào mạnh, setup nào yếu</h3>
+  <p class="soft">Mỗi setup được thử với nhiều cách vào, thoát và lọc khác nhau. Tỉ lệ biến thể có lãi càng cao thì setup càng đáng đào sâu. Số liệu lấy trên phần giá dùng để tìm kiếm.</p>
+  <div id="setups"></div>
+</section>
+
+<section class="band">
   <h2>Phễu lọc: càng xuống dưới càng khó</h2>
   <p class="soft">Thử nhiều thì sẽ có phương pháp ăn may. Vì vậy mỗi vòng dùng một phần giá khác, và chuẩn tự siết lại khi số lần thử tăng.</p>
   <div class="steps" id="funnel"></div>
@@ -139,7 +148,7 @@ const r = x => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math
 const tone = x => x > 0 ? 'up' : 'down';
 const day = t => new Date(t * 1000).toLocaleDateString('vi-VN', {day: '2-digit', month: '2-digit', year: 'numeric'});
 const when = t => new Date(t * 1000).toLocaleString('vi-VN', {hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'});
-const tag = l => `<span class="tag ${{'ĐẠT': 'ok', 'Ứng viên': 'maybe'}[l] || 'no'}">${esc(l)}</span>`;
+const tag = l => `<span class="tag ${{'ĐẠT': 'ok', 'Ổn định': 'ok', 'Ứng viên': 'maybe'}[l] || 'no'}">${esc(l)}</span>`;
 const rows = (heads, body) => `<table class="stack"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
 const few = (list, n) => esc(list.slice(0, n).join(', ') + (list.length > n ? ` và ${list.length - n} mã nữa` : ''));
 const WHY = {stop: 'Chạm stop', target: 'Đạt mục tiêu', time: 'Hết giờ giữ lệnh', end: 'Đang mở'};
@@ -191,6 +200,16 @@ function funnel() {
     ['Qua vòng 2', 'Lặp lại được trên phần giá chưa dùng', f.confirm], ['Đã mở niêm phong', 'Bài thi cuối, mỗi phương pháp một lần', f.sealed],
     ['ĐẠT', 'Đủ chuẩn qua bài thi quỹ', f.passed]].map(([a, b, v]) => [a, b, w(v), num(v)]), w(f.tried))
     + '<p class="small soft">Thanh vẽ theo thang logarit để thấy được cả số nhỏ.</p>';
+}
+
+function goal() {
+  if (!data.research.goal) return;  // a snapshot written before an update has none
+  const g = data.research.goal, top = Math.max(1, ...g.setups.flatMap(s => s.years.map(y => Math.abs(y[1]))));
+  $('goal').innerHTML = `<p><span class="big">${num(g.found)} / ${num(g.need)}</span></p><div class="gauge" style="max-width:420px"><i style="width:${Math.min(100, g.found / g.need * 100)}%;background:var(--good)"></i></div>`
+    + (g.setups.length ? g.setups.map(s => `<h3 style="margin-top:22px">${esc(s.name)} <span class="small soft">${few(s.symbols, 4)}</span> <span class="src">Backtest</span></h3><svg viewBox="0 0 ${s.years.length * 62} 130" style="max-width:${s.years.length * 62}px" role="img" aria-label="Lãi từng năm của ${esc(s.name)}"><line x1="0" x2="${s.years.length * 62}" y1="60" y2="60" stroke="var(--ink)"/>${s.years.map(([y, v], i) => `<rect x="${i * 62 + 10}" y="${v > 0 ? 60 - v / top * 42 : 60}" width="40" height="${Math.max(1, Math.abs(v) / top * 42)}" fill="var(--${v > 0 ? 'good' : 'bad'})" data-t="Năm ${y}: ${r(v)}"/><text x="${i * 62 + 30}" y="${v > 0 ? 55 - v / top * 42 : 74 + Math.abs(v) / top * 42}" text-anchor="middle">${num(v, 0)}R</text><text x="${i * 62 + 30}" y="128" text-anchor="middle">${y}</text>`).join('')}</svg>`).join('')
+    : '<p class="empty">Chưa có setup nào đạt. Nhiều setup có lãi trên giá cũ, nhưng chưa cái nào lặp lại đủ rõ trên giá chưa từng thấy.</p>');
+  $('setups').innerHTML = rows(['Setup', 'Biến thể có lãi', 'Lãi trung bình', 'Đã thử', 'Qua vòng 1', 'Qua vòng 2', 'Ổn định'], data.research.setups.map(s =>
+    `<tr><td><b>${esc(s.name)}</b><br><small class="soft">${esc(s.family)}</small></td><td data-l="Có lãi"><div class="bar"><i style="width:${s.winning * 60}%;height:14px"></i><b>${pct(s.winning)}</b></div></td><td data-l="Lãi trung bình" class="${s.mean == null ? '' : tone(s.mean)}">${s.mean == null ? '–' : r(s.mean)}</td><td data-l="Đã thử">${num(s.tried)}</td><td data-l="Qua vòng 1">${num(s.discovery)}</td><td data-l="Qua vòng 2">${num(s.confirm)}</td><td data-l="Ổn định">${num(s.steady)}</td></tr>`).join(''));
 }
 
 function table() {
@@ -314,7 +333,7 @@ function draw() {
   const key = JSON.stringify([data.research?.made, data.live?.bar, data.live_lost, data.live?.demo, data.status.errors, data.ideas.length]);
   if (key === drawn) return;
   drawn = key;
-  if (data.research) { dots(); funnel(); table(); }
+  if (data.research) { dots(); goal(); funnel(); table(); }
   live(); rest();
 }
 

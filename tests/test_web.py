@@ -174,3 +174,21 @@ def test_the_web_server_stays_small():
     import sys
     code = "import sys, propfinder.web.server; print([m for m in ('numpy', 'pandas', 'numba') if m in sys.modules])"
     assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip() == "[]"
+
+
+def test_the_page_counts_steady_setups_apart_from_the_fund_label(tmp_path):
+    pipe = stage(tmp_path, "weak", "unconfirmed", "confirmed")
+    id_ = GRAMMAR.method_id(spec(3))
+    pipe.ledger.open_sealed(id_, [id_], fund=False, steady=True)
+    pipe._save(id_, "sealed", pipe.trades(id_, "confirmation"))
+    pipe.ledger.add("sealed_result", {
+        "id": id_, "label": "TRƯỢT", "reasons": ["x"], "metrics": METRICS, "programs": {"ftmo_2step": CHANCE}, "full": CHANCE,
+        "half": CHANCE, "program": "ftmo_2step", "risk": 0.005, "members": [id_],
+        "steady": {"passed": True, "reasons": [], "alpha": 0.03, "years": [[2024, 30, 4.0], [2025, 30, -1.0]]}})
+    got = research(stage_again(tmp_path))
+    assert (got["goal"]["found"], got["goal"]["need"]) == (1, 5)
+    assert got["goal"]["setups"][0]["years"] == [[2024, 4.0], [2025, -1.0]]
+    assert got["methods"][0]["label"] == "Ổn định" and not got["methods"][0]["reasons"]
+    assert got["funnel"]["passed"] == 0  # not ĐẠT
+    row = next(s for s in got["setups"] if s["name"] == words.SETUPS["clock"][0])
+    assert row["tried"] == 3 and row["steady"] == 1

@@ -242,6 +242,8 @@ def report(state, now):
     if d["live"] and d["live"].get("brakes"):
         lines.append("Lệnh demo: " + (d["live"]["brakes"]["blocked"] or "sẵn sàng"))
     if r:
+        if "goal" in r:  # a snapshot written before an update has none
+            lines.append(f"Setup ổn định: {r['goal']['found']}/{r['goal']['need']}")
         lines += [f"  {f['name']:<20} thử {f['tried']:>6}  vòng 1 {f['discovery']:>4}  vòng 2 {f['confirm']:>4}  "
                   f"ĐẠT {f['passed']:>3}" for f in r["families"]]
     lines += [f"Sự cố: {e['text']}" for e in (s.get("errors") or [])[-3:]]

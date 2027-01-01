@@ -42,6 +42,13 @@ def _interval(trades, seed):
     return np.percentile(means, [2.5, 97.5])
 
 
+def years(trades):
+    """[year, trades, sum of R] per calendar year of entry, in UTC."""
+    when = pd.to_datetime(trades.entry_ts.to_numpy(), unit="s").year
+    g = trades.r.groupby(np.asarray(when))
+    return [[int(y), int(n), float(s)] for y, n, s in zip(g.size().index, g.size(), g.sum(), strict=True)]
+
+
 def metrics(trades, seed):
     if trades.empty:
         return {"trades": 0, "span_days": 0, "p": 1.0}
