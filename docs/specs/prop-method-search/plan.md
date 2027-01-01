@@ -23,6 +23,8 @@ Một gói Python mới, `propfinder/`, không gọi code cũ. Dữ liệu đi t
 Hệ quả: forex có thể ĐẠT ngay từ lịch sử. Vàng, chỉ số, BTC và ETH phải chờ đủ lệnh trên giá mới: ít nhất 60 lệnh và 3 tháng. Trong lúc chờ, chúng hiện nhãn "Ứng viên" và chỉ chạy lệnh giấy.
 
 ## Trade-offs
+- Tìm theo setup, không theo từng phương pháp: chọn bản tốt nhất trên lớp khám phá rồi mới nhìn lớp xác nhận, tối đa 2 lần mỗi setup. Xác nhận mọi bản thì gặp may cũng đạt.
+- Tính may rủi bằng phân phối Student và hiệu chỉnh độ lệch Hall, không dùng phân phối chuẩn: phân phối chuẩn để lọt gấp 2-10 lần với target ngắn. Đổi lại, p cũ không so sánh được với p mới.
 - **Xây mới hay sửa engine cũ:** xây mới. Engine cũ chạy một luồng bằng Python thuần và gắn chặt vào cấu hình sẽ bị xóa.
 - **Phương pháp dạng dữ liệu hay cho Claude viết code:** dạng dữ liệu. Claude viết code linh hoạt hơn nhưng dễ nhìn trước tương lai và là rủi ro an toàn (SEC-6). Đổi lại, khối mới phải do người hoặc một phiên Claude có kiểm thử thêm vào.
 - **Gói `MetaTrader5` hay cầu nối file EA cũ:** gói chính thức. Hỏi đáp trực tiếp và đối chiếu được lệnh. Đổi lại, MT5 phải chạy trên chính máy này.
