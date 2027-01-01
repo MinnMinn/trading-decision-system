@@ -78,9 +78,10 @@ class Runner:
         ready = {}
         for f in self._demo():
             for spec in f["specs"]:
-                for symbol in spec["universe"]:
+                for symbol in GRAMMAR.symbols(spec):
                     if symbol not in ready:
                         ready[symbol] = self._guard(symbol, lambda s=symbol: self.market.refresh(s, closed))
+                for symbol in spec["universe"]:
                     if not ready[symbol]:
                         continue  # without the newest bar there is no decision
                     one = {**spec, "universe": [symbol]}
@@ -97,7 +98,7 @@ class Runner:
         return pd.DataFrame({"r": [t["r"] for t in sorted(rows, key=lambda t: t["closed"])]})
 
     def _paper(self, closed):
-        for symbol in {s for i in self.paper.active() for spec in self.paper.book[i]["specs"] for s in spec["universe"]}:
+        for symbol in {s for i in self.paper.active() for spec in self.paper.book[i]["specs"] for s in GRAMMAR.symbols(spec)}:
             self._guard(symbol, lambda s=symbol: self.market.refresh(s, closed))
         self._guard("Lệnh giấy", lambda: self.paper.update(closed))
         for f in self.plan:

@@ -6,13 +6,14 @@ import numpy as np
 
 from .. import gate
 from ..funds import PROGRAMS
+from ..methods import classic
 from ..methods.library import GRAMMAR
 from ..stats import curve
-from .words import FAMILIES, describe, style
+from .words import FAMILIES, KILLZONES, SETUPS, describe, style
 
 LAYERS = {"discovery": "Dữ liệu tìm kiếm", "confirmation": "Dữ liệu kiểm tra lại", "sealed": "Dữ liệu niêm phong"}
 SHOWN, DOTS, EXAMPLES = 60, 2500, 4
-_ORDER = {"ĐẠT": 0, "Ứng viên": 1, "Trượt": 2}
+_ORDER = {"ĐẠT": 0, "Ổn định": 1, "Ứng viên": 2, "Trượt": 3}
 _STEP = {"5m": 300, "15m": 900, "30m": 1800, "1h": 3600}
 
 
@@ -79,6 +80,10 @@ def _method(pipe, id_, found):
     sealed, confirm = found.get("sealed"), found["confirmation"]
     if sealed:
         label, reasons = ("ĐẠT", []) if sealed["label"] == "ĐẠT" else ("Trượt", sealed["reasons"])
+        if label == "Trượt" and (sealed.get("steady") or {}).get("passed"):
+            label, reasons = "Ổn định", []
+        elif sealed.get("steady") and sealed["alpha"] is None:  # opened for steadiness only
+            reasons = sealed["steady"]["reasons"]
     elif "plan" in confirm:
         label, reasons = "Ứng viên", []
     else:
@@ -101,6 +106,38 @@ def _method(pipe, id_, found):
 def _merit(m):
     last = m["layers"][-1]["metrics"]
     return _ORDER[m["label"]], -((m["half"] or {}).get("passed") or 0), -(last.get("sharpe") or 0)
+
+
+def _setups(pipe, trials):
+    """How each kind of setup does over all its versions, on discovery data, strongest first."""
+    proven = {pipe.specs[i]["setup"]["block"] for i in pipe.proven()}
+    count = {b: sum(pipe.specs[i]["setup"]["block"] == b for i in pipe.proven()) for b in proven}
+    out = []
+    for block, (name, _) in SETUPS.items():
+        mine = [t for t in trials if t["spec"]["setup"]["block"] == block]
+        sure = [t["metrics"]["expectancy"] for t in mine if (t.get("metrics") or {}).get("trades", 0) >= 50]
+        out.append({"name": name, "family": FAMILIES[GRAMMAR.setups[block].family], "tried": len(mine),
+                    "winning": sum(e > 0 for e in sure) / len(sure) if sure else 0.0,
+                    "mean": float(np.mean(sure)) if sure else None,
+                    "discovery": sum(t["passed"] for t in mine),
+                    "confirm": sum(t["id"] in pipe.confirmed for t in mine), "steady": count.get(block, 0)})
+    return sorted(out, key=lambda s: (-s["steady"], -s["confirm"], -s["winning"], -s["tried"]))
+
+
+def _goal(pipe):
+    results = {r["data"]["id"]: r["data"]["steady"] for r in pipe.ledger.of_kind("sealed_result")
+               if r["data"].get("steady")}
+    return {"need": gate.GOAL, "found": len(pipe.proven()), "judged": len(results), "setups": [
+        {"id": i, "name": describe(pipe.specs[i])[0], "symbols": pipe.specs[i]["universe"],
+         "years": [[y, total] for y, _, total in results[i]["years"]]} for i in pipe.proven()]}
+
+
+def _hours(pipe):
+    """Average result per trade in each time window, over every method tried."""
+    clock = lambda m: f"{m // 60:02d}:{m % 60:02d}"  # noqa: E731
+    return [{"id": k, "name": KILLZONES[k], "cells": cells,
+             "when": ", ".join(f"{clock(a)}-{clock(b)}" for a, b in classic.KILLZONES[k])}
+            for k, cells in pipe.memory.by_hour().items()]
 
 
 def research(pipe):
@@ -134,7 +171,7 @@ def research(pipe):
         dots = [plain[i] for i in keep] + [d for d in dots if d[3]]
     results = ledger.of_kind("sealed_result")
     return _round({
-        "made": int(time.time()), "families": families, "methods": methods, "dots": dots,
+        "made": int(time.time()), "goal": _goal(pipe), "hours": _hours(pipe), "setups": _setups(pipe, trials), "families": families, "methods": methods, "dots": dots,
         "funnel": {"tried": len(trials), "discovery": sum(t["passed"] for t in trials),
                    "confirm": len(pipe.confirmed), "sealed": len(results),
                    "passed": sum(r["data"]["label"] == "ĐẠT" for r in results)},

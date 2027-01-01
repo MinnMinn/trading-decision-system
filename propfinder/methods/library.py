@@ -6,7 +6,8 @@ from ..grammar import Grammar
 from . import classic, ict, orderflow, wyckoff
 from .context import Context
 
-GRAMMAR = Grammar({**ict.SETUPS, **wyckoff.SETUPS, **orderflow.SETUPS, **classic.SETUPS}, classic.FILTERS)
+GRAMMAR = Grammar({**ict.SETUPS, **wyckoff.SETUPS, **orderflow.SETUPS, **classic.SETUPS},
+                  {**classic.FILTERS, **ict.FILTERS})
 HOLD = {"1h": (True, 12), "3h": (True, 36), "day": (True, NEVER), "2d": (False, 576), "5d": (False, 1440)}
 NARROWEST, WIDEST = 0.3, 12.0  # stop distance in ATR; outside this the setup has no usable stop
 
@@ -47,9 +48,9 @@ def rules(spec):
     return Rules(intraday, bars, spec["exit"]["breakeven"], spec["exit"]["trail"])
 
 
-def trades(spec, bars, costs, footprint=None, ctx=None, start=None):
+def trades(spec, bars, costs, footprint=None, ctx=None, start=None, pair=None):
     """Trades of one symbol. Orders before epoch `start` are warm-up only."""
-    ctx = ctx or Context(bars, spec["tf"], footprint)
+    ctx = ctx or Context(bars, spec["tf"], footprint, pair)
     o = orders(spec, ctx)
     if start is not None:
         o.side[bars.ts.to_numpy() < start] = 0
@@ -70,7 +71,7 @@ def _starters():
     ]
     out = {}
     for name, block in GRAMMAR.setups.items():
-        for universe in [coins] if block.needs else groups:
+        for universe in [coins] if block.needs == "aggressor" else groups:
             for shape in shapes:
                 spec = GRAMMAR.normal({"universe": universe, "setup": {"block": name}, **shape})
                 out[GRAMMAR.method_id(spec)] = spec

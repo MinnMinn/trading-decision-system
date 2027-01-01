@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from patterns import drawn, mirrored, walk
+from patterns import companion, drawn, mirrored, walk
 from test_methods_core import check_past_is_fixed, grid
 
 from propfinder.costs import Costs
@@ -72,13 +72,14 @@ def test_pms_4_no_lookahead_filters(name, params):
     bars, fp = walk(6000, seed=3)
     f = classic.FILTERS[name].run
     for cut in (2001, 5003):
-        short = Context(bars.iloc[:cut].reset_index(drop=True), "15m", fp.iloc[:cut])
+        short = Context(bars.iloc[:cut].reset_index(drop=True), "15m", fp.iloc[:cut],
+                        lambda c=cut: (companion(bars)()[0].iloc[:c], 1))
         for side in (1, -1):
-            full = f(Context(bars, "15m", fp), np.full(len(Context(bars, "15m")), side), **params)
+            full = f(Context(bars, "15m", fp, companion(bars)), np.full(len(Context(bars, "15m")), side), **params)
             np.testing.assert_array_equal(full[:len(short)], f(short, np.full(len(short), side), **params))
     if name == "side":  # its answer is the side itself
         return
-    both = [f(Context(bars, "15m", fp), np.full(2000, s), **params) for s in (1, -1)]
+    both = [f(Context(bars, "15m", fp, companion(bars)), np.full(2000, s), **params) for s in (1, -1)]
     assert any(0 < x.sum() < 2000 for x in both)
 
 
@@ -88,8 +89,8 @@ def test_pms_4_no_lookahead_every_library_method_end_to_end():
     cut = 9000
     early, early_fp = bars.iloc[:cut].reset_index(drop=True), fp.iloc[:cut].reset_index(drop=True)
     for spec in STARTERS:
-        a = trades(spec, bars, FREE, fp)
-        b = trades(spec, early, FREE, early_fp)
+        a = trades(spec, bars, FREE, fp, pair=companion(bars))
+        b = trades(spec, early, FREE, early_fp, pair=lambda: (companion(bars)()[0].iloc[:cut], 1))
         a, b = a[a.exit_i < cut - 1], b[b.exit_i < cut - 1]
         pd.testing.assert_frame_equal(a, b)
 

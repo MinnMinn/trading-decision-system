@@ -35,7 +35,17 @@ def footprint(bars, rng=None, **given):
     return f
 
 
-def drawn(rows, quiet=60, start="2024-01-03T14:00Z", volume=100.0, fp=None, level=100.0, wiggle=0.5):
+def companion(bars, seed=7, sign=1):
+    """A partner symbol that mostly moves along: the same prices plus its own small noise."""
+    rng = np.random.default_rng(seed)
+    noise = np.exp(rng.normal(0, 0.0004, len(bars)))
+    pair = bars.copy()
+    for k in ("open", "high", "low", "close"):
+        pair[k] = bars[k] * noise
+    return lambda: (pair, sign)
+
+
+def drawn(rows, quiet=60, start="2024-01-03T14:00Z", volume=100.0, fp=None, level=100.0, wiggle=0.5, pair=None):
     """`quiet` small bars around `level`, then `rows` of (open, high, low, close[, volume[, buy share]])."""
     side = np.where(np.arange(quiet) % 2 == 0, 1, -1)
     o = level - side * wiggle / 2
@@ -48,7 +58,8 @@ def drawn(rows, quiet=60, start="2024-01-03T14:00Z", volume=100.0, fp=None, leve
     bars["ts"] = int(pd.Timestamp(start).timestamp()) + 300 * np.arange(len(a))
     bars["spread"] = 0.0
     bars["buy"], bars["sell"] = bars.volume * a[:, 5], bars.volume * (1 - a[:, 5])
-    return Context(bars, "5m", None if fp is None else footprint(bars, **fp(bars)))
+    return Context(bars, "5m", None if fp is None else footprint(bars, **fp(bars)),
+                   None if pair is None else lambda: (pair.bars, 1))
 
 
 def mirrored(rows, level=100.0):

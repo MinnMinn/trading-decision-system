@@ -84,13 +84,23 @@ class Ledger:
     def opened(self, id_):
         return id_ in self._opened
 
-    def open_sealed(self, id_, members):
-        """Spend one opening and return the luck it may contain. Recorded before any sealed price is read."""
+    def opening(self, id_):
+        return self._opened[id_]["data"]
+
+    def open_sealed(self, id_, members, fund=True, steady=False):
+        """Spend one opening and return the luck the fund label may contain. Recorded before any sealed price is read.
+
+        The two questions, fit for a challenge and steady, have separate allowances. Each only shrinks: over all its
+        openings together, luck gets one chance in twenty."""
         if id_ in self._opened:
             self.add("sealed_refused", {"id": id_})
             raise SealedError(f"{id_}: sealed data was already opened once")
-        alpha = sealed_alpha(len(self._opened) + 1)
-        self.add("sealed_open", {"id": id_, "members": members, "alpha": alpha})
+        spent = [r["data"] for r in self._opened.values()]
+        alpha = sealed_alpha(1 + sum(d["alpha"] is not None for d in spent)) if fund else None
+        data = {"id": id_, "members": members, "alpha": alpha}
+        if steady:
+            data["steady_alpha"] = sealed_alpha(1 + sum("steady_alpha" in d for d in spent))
+        self.add("sealed_open", data)
         return alpha
 
     def of_kind(self, *kinds):

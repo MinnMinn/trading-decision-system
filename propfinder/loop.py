@@ -9,18 +9,21 @@ from pathlib import Path
 import numpy as np
 
 from .files import write_json
-from .grammar import SpecError
+from .grammar import TARGETS, SpecError
 from .ledger import Ledger
+from .lessons import fixes
 from .lock import single_instance
 from .methods.library import GRAMMAR, STARTERS
-from .pipeline import Pipeline, discover_checked
+from .pipeline import MIN_DISCOVERY, Pipeline, discover_checked
 from .workers import stream
 
 log = logging.getLogger(__name__)
 WEIGHTS = {"ict": 0.2, "wyckoff": 0.2, "footprint": 0.2, "trend": 0.1, "breakout": 0.1, "reversion": 0.1,
            "session": 0.1}
-REFINE = 0.5  # share of generated methods that are neighbours of a promising one
-PROMISING_P = 0.1
+LEARN = 0.5  # share of choices guided by earlier trials; the rest stays blind, or a wrong lesson would never be undone
+OPTIONS = 4  # candidates a guided choice picks the most promising from
+FAR, FAR_SHARE = 3.0, 0.7  # the owner's preference (2027-01-01): this share of new methods aims for 3R or more
+REFINE = 0.5  # share of generated methods that are new versions of a promising setup
 
 
 _market = None
@@ -45,30 +48,42 @@ class Loop:
         self.folder.mkdir(parents=True, exist_ok=True)
         self.ledger = Ledger(self.folder / "ledger.jsonl")
         self.market = factory()
-        self.pipe = Pipeline(self.market, self.ledger, self.folder)
+        self.pipe = Pipeline(self.market, self.ledger, self.folder, patient=source is None)
+        self.level = 1  # every setup gets this many shares of trials; grows when all are used up
         self.starters = [s for s in STARTERS if GRAMMAR.method_id(s) not in self.pipe.known]
-        self.promising = {}
-        for r in self.ledger.of_kind("trial"):
-            self._note(r["data"])
         self.rng = np.random.default_rng(self.ledger.trials)
-
-    def _note(self, data):
-        m = data.get("metrics") or {}
-        if m.get("trades", 0) >= 100 and m.get("p", 1) <= PROMISING_P:
-            self.promising[data["id"]] = (m["p"], data["spec"])
 
     def _testable(self, spec):
         if not hasattr(self.market, "available"):
             return True
         needs = GRAMMAR.setups[spec["setup"]["block"]].needs == "aggressor"
-        return all(self.market.available(s, needs) for s in spec["universe"])
+        return all(self.market.available(s, needs) for s in GRAMMAR.symbols(spec))
 
     def _generate(self):
         family = str(self.rng.choice(list(WEIGHTS), p=list(WEIGHTS.values())))
-        near = sorted((p, i) for i, (p, s) in self.promising.items() if GRAMMAR.family(s) == family)[:20]
+        near = sorted((c["near"] for c in self.pipe.clusters.values() if c["near"]
+                       and GRAMMAR.family(c["near"][0][2]) == family and not self.pipe.spent(c["near"][0][2], self.level)),
+                      key=lambda n: n[0][:2])[:5]
         if near and self.rng.random() < REFINE:
-            return GRAMMAR.mutate(self.promising[near[self.rng.integers(len(near))][1]][1], self.rng)
-        return GRAMMAR.sample(self.rng, family)
+            versions = near[self.rng.integers(len(near))]
+            _, _, spec, seen = versions[self.rng.integers(len(versions))]
+            better = fixes(spec, seen, MIN_DISCOVERY) if seen and self.rng.random() < LEARN else []
+            if better:
+                return better[self.rng.integers(len(better))]
+            return self._choose(lambda: GRAMMAR.mutate(spec, self.rng))
+        return self._choose(lambda: GRAMMAR.sample(self.rng, family))
+
+    def _choose(self, make):
+        options = [make() for _ in range(OPTIONS if self.rng.random() < LEARN else 1)]
+        if self.rng.random() < FAR_SHARE:
+            options = [self._aim_far(s) for s in options]
+        return max(options, key=self.pipe.memory.score)
+
+    def _aim_far(self, spec):
+        far = [rr for rr in TARGETS["rr"]["rr"] if rr >= FAR]
+        if spec["target"].get("rr", 0) >= FAR:
+            return spec
+        return GRAMMAR.normal(spec | {"target": {"kind": "rr", "rr": far[self.rng.integers(len(far))]}})
 
     def next_job(self):
         """Ideas first, then the starting library, then generated methods. Never one that is known or running."""
@@ -81,11 +96,17 @@ class Loop:
         for i, spec in enumerate(self.starters):
             if self._testable(spec):
                 return self._start(self.starters.pop(i))
+        full = 0
         for _ in range(2000):
             spec = self._generate()
             id_ = GRAMMAR.method_id(spec)
-            if id_ not in self.pipe.known and id_ not in self.running and self._testable(spec):
+            if id_ in self.pipe.known or id_ in self.running or not self._testable(spec):
+                continue
+            if not self.pipe.spent(spec, self.level):
                 return self._start(spec)
+            full += 1
+            if full % 500 == 0:
+                self.level += 1
         return None
 
     def _start(self, spec):
@@ -141,7 +162,8 @@ class Loop:
                     self.problem(f"{GRAMMAR.method_id(spec)}: {type(error).__name__}: {error}")
                 else:
                     self._guard(partial(self.pipe.take, *got))
-                    self._note(got[0])
+                    if self.pipe.patient:
+                        self._guard(self.pipe.ripen)
                 self.status()
             self._chores()
             self.status()

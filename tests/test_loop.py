@@ -10,6 +10,7 @@ from worlds import World
 
 from propfinder.files import write_json
 from propfinder.ledger import Ledger
+from propfinder.lock import AlreadyRunning, single_instance
 from propfinder.loop import Loop
 from propfinder.methods.library import GRAMMAR
 
@@ -26,6 +27,18 @@ class Broken(World):
 def spec(hour, symbol="EURUSD"):
     return GRAMMAR.normal({"tf": "15m", "universe": [symbol], "setup": {"block": "clock", "hour": hour},
                            "stop": {"kind": "atr"}, "target": {"kind": "rr"}})
+
+
+def released(lock):
+    """Windows frees the lock of a killed process a moment after the kill. One that lives on fails the test."""
+    for left in range(300, -1, -1):
+        try:
+            with single_instance(lock):
+                return
+        except AlreadyRunning:
+            if not left:
+                raise
+            time.sleep(0.1)
 
 
 def test_pms_14_resume_after_a_kill(tmp_path):
@@ -49,6 +62,7 @@ def test_pms_14_resume_after_a_kill(tmp_path):
             time.sleep(0.1)
         proc.kill()
         proc.wait()
+        released(tmp_path / "loop.lock")
         counts.append(Ledger(path).trials)
     assert counts[1] >= counts[0] + 4
     Loop(SMALL, tmp_path, workers=1).run(1)
@@ -78,7 +92,6 @@ def test_pms_15_isolation_a_failing_chore_is_reported_and_others_run(tmp_path):
 
 
 def test_pms_16_single_instance(tmp_path):
-    from propfinder.lock import AlreadyRunning, single_instance
     with single_instance(tmp_path / "loop.lock"), pytest.raises(AlreadyRunning):
         Loop(SMALL, tmp_path, workers=1).run(1)
 

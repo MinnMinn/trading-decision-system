@@ -94,6 +94,20 @@ def vwap_fade(ctx, k):
 SESSIONS = {"asia": (19 * 60, 2 * 60), "london": (3 * 60, 8 * 60), "newyork": (8 * 60, 12 * 60),
             "cash": (9 * 60 + 30, 16 * 60), "late": (17 * 60, 22 * 60)}
 
+# ICT killzones and macros, New York time: when the decision is made, not when its bar opened
+_CLOCK = {"ny_am": ("08:30-11:00",), "london_open": ("02:00-05:00",), "ny_open": ("07:00-10:00",),
+          "london_close": ("10:00-12:00",), "ny_lunch": ("12:00-13:00",), "ny_pm": ("13:30-16:00",),
+          "power_hour": ("15:00-16:00",), "cbdr": ("14:00-20:00",), "asia_range": ("20:00-24:00",),
+          "macro": ("02:33-03:00", "04:03-04:30", "08:50-09:10", "09:50-10:10", "10:50-11:10", "11:50-12:10",
+                    "13:10-13:40", "15:15-15:45")}
+KILLZONES = {name: [tuple(int(t[:2]) * 60 + int(t[3:]) for t in w.split("-")) for w in windows]
+             for name, windows in _CLOCK.items()}
+
+
+def in_windows(minute, name):
+    """Whether each minute of the New York day lies in one of the windows of this name."""
+    return np.any([(minute >= start) & (minute < end) for start, end in KILLZONES[name]], axis=0)
+
 
 def opening_range(ctx, session, minutes):
     """First close outside the session's opening range, while the session lasts."""
@@ -153,6 +167,10 @@ def session_filter(ctx, side, name):
     return ctx.window(*SESSIONS[name])[0]
 
 
+def killzone_filter(ctx, side, name):
+    return in_windows(ctx.minute, name)
+
+
 def volatility_filter(ctx, side, state):
     level = ctx.from_higher("1h", lambda b: rank(b.atr, 120))
     return level > 0.6 if state == "high" else level < 0.4
@@ -177,6 +195,7 @@ def delta_filter(ctx, side, n):
 FILTERS = {
     "trend": Block("filter", trend_filter, {"tf": ("4h", "1h", "1d"), "n": (20, 50), "way": ("with", "against")}),
     "session": Block("filter", session_filter, {"name": ("london", "newyork", "asia", "late", "cash")}),
+    "killzone": Block("filter", killzone_filter, {"name": tuple(KILLZONES)}),
     "volatility": Block("filter", volatility_filter, {"state": ("high", "low")}),
     "discount": Block("filter", discount_filter, {"days": (5, 20)}),
     "side": Block("filter", side_filter, {"only": ("long", "short")}),

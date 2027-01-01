@@ -110,10 +110,10 @@ def test_pms_4_no_lookahead_noise_pays_nothing():
     def collect():
         found = {}
         for seed in range(4):
-            world = World(9000 + seed, days=(700, 1, 1), symbols=("EURUSD",))
+            world = World(9000 + seed, days=(700, 1, 1), symbols=("EURUSD", "GBPUSD"))
             s = world.series("EURUSD", 2**40)
             for tf in ("5m", "15m", "30m"):
-                ctx = Context(s.bars, tf)
+                ctx = Context(s.bars, tf, pair=lambda w=world: (w.series("GBPUSD", 2**40).bars, 1))
                 for spec in STARTERS:
                     if spec["tf"] == tf and "EURUSD" in spec["universe"]:
                         r = trades(spec, s.bars, s.costs, ctx=ctx).r
