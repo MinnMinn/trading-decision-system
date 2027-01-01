@@ -13,16 +13,27 @@ _E = 1e-9
 class Brakes:
     def __init__(self, path):
         self.path = Path(path)
-        self.state, self.broken = {}, False
-        if self.path.exists():
-            try:
-                self.state = json.loads(self.path.read_text("utf-8"))
-                self.broken = not {"start", "day", "day_start", "day_hit", "total_hit"} <= set(self.state)
-            except ValueError:
-                self.broken = True
+        self.state, self.broken, self.seen = {}, False, None
+        self._load()
+
+    def _stamp(self):
+        return self.path.stat().st_mtime_ns if self.path.exists() else None
+
+    def _load(self):
+        """Take in the file when another process, such as the release command, has written it."""
+        stamp = self._stamp()
+        if stamp is None or stamp == self.seen:
+            return
+        self.seen, self.broken = stamp, False
+        try:
+            self.state = json.loads(self.path.read_text("utf-8"))
+            self.broken = not {"start", "day", "day_start", "day_hit", "total_hit"} <= set(self.state)
+        except ValueError:
+            self.broken = True
 
     def update(self, now, equity):
         """Tell the brakes what the account is worth now."""
+        self._load()
         if self.broken:
             return
         day, s = int(to_server([now])[0] // 86400), dict(self.state)
@@ -35,6 +46,7 @@ class Brakes:
         if s != self.state:
             self.state = s
             write_json(self.path, s)
+            self.seen = self._stamp()
 
     def refuse(self, new_risk, open_risk):
         """Why a new position must not be opened, or None. Risks are shares of equity."""

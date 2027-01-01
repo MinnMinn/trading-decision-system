@@ -127,9 +127,10 @@ footer.band{background:var(--band);color:#fff}
 </section>
 <footer class="band"><p>Đây là nghiên cứu, không phải lời khuyên đầu tư. Không có gì trên trang này bảo đảm lãi hoặc bảo đảm qua bài thi. Luật quỹ lấy từ nguồn thứ ba, cần đối chiếu với trang chính thức trước khi trả phí.</p><p class="small">Backtest và lệnh giấy chưa lọc tin tức, vì không có lịch tin quá khứ đầy đủ. Lệnh demo thì có.</p></footer>
 <div id="tip" hidden></div>
+<script id="data" type="application/json"></script>
 <script>
 {
-const POLL = 5000;
+const POLL = 3000;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const num = (x, d = 0) => x == null ? '–' : x.toLocaleString('vi-VN', {minimumFractionDigits: d, maximumFractionDigits: d});
@@ -324,9 +325,13 @@ document.addEventListener('click', e => {
 
 async function load() {
   try {
-    const a = await fetch('data.json', {cache: 'no-store'});
-    if (!a.ok) throw new Error(a.status);
-    data = await a.json();
+    const inside = $('data').textContent;
+    if (inside) data = JSON.parse(inside);
+    else {
+      const a = await fetch('data.json', {cache: 'no-store'});
+      if (!a.ok) throw new Error(a.status);
+      data = await a.json();
+    }
     draw();
   } catch (e) {
     console.warn(e);

@@ -176,8 +176,8 @@ Files: scripts/**, integrations/**, config/**, mock/**, knowledge/**, trades/**,
 ## T22: Cài chạy nền trên Windows
 Blocked by: T16, T21
 Covers: PMS-33
-- [ ] Cài, gỡ, cài lại để lại đúng một tác vụ PropFinder
-- [ ] Tác vụ của dự án khác không đổi
+- [x] Cài, gỡ, cài lại để lại đúng một tác vụ PropFinder
+- [x] Tác vụ của dự án khác không đổi
 Test: python -m pytest tests/test_ops.py
 Files: ops/install.ps1, ops/uninstall.ps1, tests/test_ops.py
 
