@@ -8,8 +8,9 @@ from pathlib import Path
 import pytest
 from worlds import World
 
+from propfinder.files import write_json
 from propfinder.ledger import Ledger
-from propfinder.loop import Loop, write_json
+from propfinder.loop import Loop
 from propfinder.methods.library import GRAMMAR
 
 SMALL = partial(World, 1, days=(120, 60, 60), symbols=("EURUSD", "GBPUSD", "XAUUSD", "XRPUSD"))

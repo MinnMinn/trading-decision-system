@@ -1,8 +1,6 @@
 """The search that never ends: picks the next method, tests it in a worker, records it, and keeps the chores going."""
 import contextlib
-import json
 import logging
-import os
 import time
 from collections import deque
 from functools import partial
@@ -10,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .files import write_json
 from .grammar import SpecError
 from .ledger import Ledger
 from .lock import single_instance
@@ -22,22 +21,6 @@ WEIGHTS = {"ict": 0.2, "wyckoff": 0.2, "footprint": 0.2, "trend": 0.1, "breakout
            "session": 0.1}
 REFINE = 0.5  # share of generated methods that are neighbours of a promising one
 PROMISING_P = 0.1
-
-
-def write_json(path, value):
-    """Replace a JSON file in one step. Windows refuses while somebody reads it, so try again shortly."""
-    path = Path(path)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
-    for left in range(50, -1, -1):
-        try:
-            os.replace(tmp, path)
-            return
-        except PermissionError:
-            if not left:
-                tmp.unlink()
-                raise
-            time.sleep(0.05)
 
 
 _market = None

@@ -149,9 +149,9 @@ Files: propfinder/live/paper.py, propfinder/live/decay.py, tests/test_paper.py
 ## T19: Lớp chặn, phanh, lịch tin
 Blocked by: T7
 Covers: PMS-20, PMS-21, PMS-22
-- [ ] Bốn loại lệnh cấm bị từ chối trước khi gửi
-- [ ] Ba phanh đúng tại ranh giới
-- [ ] Thiếu lịch tin thì chặn lệnh
+- [x] Bốn loại lệnh cấm bị từ chối trước khi gửi
+- [x] Ba phanh đúng tại ranh giới
+- [x] Thiếu lịch tin thì chặn lệnh
 Test: python -m pytest tests/test_safety.py
 Files: propfinder/live/guards.py, propfinder/live/brakes.py, propfinder/live/news.py, tests/test_safety.py
 
