@@ -24,6 +24,8 @@ class Wish(NamedTuple):
     expires: int  # epoch; a resting order is withdrawn then
     max_hold: int  # seconds, 0 for no limit
     intraday: bool
+    breakeven: float = 0.0
+    trail: float = 0.0
 
 
 WARM_UP = 120 * 86400  # enough for every filter that looks at daily bars
@@ -51,7 +53,7 @@ def signals_now(market, spec, now):
             number = lambda x: None if np.isnan(x) else float(x)  # noqa: E731
             out.append(Wish(GRAMMAR.method_id(spec), symbol, int(o.side[-1]), number(o.limit[-1]), float(o.stop[-1]),
                             number(o.target[-1]), number(o.rr[-1]), now + int(o.valid[-1]) * 300,
-                            0 if r.max_hold == NEVER else r.max_hold * 300, r.intraday))
+                            0 if r.max_hold == NEVER else r.max_hold * 300, r.intraday, r.breakeven, r.trail))
     return out
 
 

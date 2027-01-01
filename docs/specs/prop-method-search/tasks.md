@@ -158,9 +158,9 @@ Files: propfinder/live/guards.py, propfinder/live/brakes.py, propfinder/live/new
 ## T20: Đặt lệnh demo qua MT5
 Blocked by: T5, T18, T19
 Covers: PMS-23, PMS-24
-- [ ] Mất kết nối rồi chạy lại không tạo lệnh thứ hai
-- [ ] STOP hủy lệnh chờ trong một phút
-- [ ] Lệnh đóng hết đóng mọi vị thế của hệ thống
+- [x] Mất kết nối rồi chạy lại không tạo lệnh thứ hai
+- [x] STOP hủy lệnh chờ trong một phút
+- [x] Lệnh đóng hết đóng mọi vị thế của hệ thống
 Test: python -m pytest tests/test_executor.py
 Files: propfinder/live/broker.py, propfinder/live/executor.py, tests/test_executor.py
 
