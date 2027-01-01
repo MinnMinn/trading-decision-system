@@ -85,7 +85,7 @@ def discover(spec, market):
     steady = half > 0 and t.r.iloc[:half].mean() > 0 and t.r.iloc[half:].mean() > 0
     good = m["trades"] >= MIN_DISCOVERY and m["p"] <= DISCOVERY_P and steady
     return {"id": id_, "family": GRAMMAR.family(spec), "spec": spec, "metrics": _clean(m), "passed": bool(good),
-            "data_hash": {s: market.data_hash(s, end) for s in spec["universe"]}, "end": end,
+            "data_hash": {s: market.data_hash(s, end) for s in GRAMMAR.symbols(spec)}, "end": end,
             "costs": {s: list(map(float, market.series(s, end).costs)) for s in spec["universe"]},
             "seed": seed_of(id_), "code": code_version(), "review": review(t)}, t
 
@@ -121,7 +121,7 @@ class Replay(NamedTuple):
 def replay(record, market):
     """Recompute a recorded trial and compare every number."""
     old = record["data"]
-    if {s: market.data_hash(s, old["end"]) for s in old["spec"]["universe"]} != old["data_hash"]:
+    if {s: market.data_hash(s, old["end"]) for s in GRAMMAR.symbols(old["spec"])} != old["data_hash"]:
         return Replay(False, "dữ liệu giá hoặc chi phí đã khác lúc ghi", None)
     new = discover(old["spec"], market)[0]["metrics"]
     return Replay(new == old["metrics"], "" if new == old["metrics"] else "code cho con số khác", new)

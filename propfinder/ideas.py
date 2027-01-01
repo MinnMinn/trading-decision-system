@@ -68,9 +68,9 @@ def prompt(loop):
     tried = [r for r in ledger.of_kind("trial") if (r["data"].get("metrics") or {}).get("trades", 0) >= 100]
     best = sorted(tried, key=lambda r: r["data"]["metrics"]["p"])[:25]
     worst = sorted(tried, key=lambda r: r["data"]["metrics"]["expectancy"])[:8]
-    setups = {n: {"family": b.family, "needs_real_trades": bool(b.needs), "params": b.params}
+    setups = {n: {"family": b.family, "needs_real_trades": b.needs == "aggressor", "params": b.params}
               for n, b in GRAMMAR.setups.items()}
-    filters = {n: {"needs_real_trades": bool(b.needs), "params": b.params} for n, b in GRAMMAR.filters.items()}
+    filters = {n: {"needs_real_trades": b.needs == "aggressor", "params": b.params} for n, b in GRAMMAR.filters.items()}
     say = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
     return "\n".join([
         "You design systematic trading methods for prop-firm challenges. A method is a combination of fixed blocks.",

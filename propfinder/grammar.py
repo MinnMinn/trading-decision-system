@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable
 from typing import NamedTuple
 
-from .instruments import INSTRUMENTS
+from .instruments import INSTRUMENTS, PAIRS
 from .splits import split
 
 
@@ -16,7 +16,7 @@ class Block(NamedTuple):
     family: str
     run: Callable | None
     params: dict  # name -> allowed values; the first is the default
-    needs: str | None = None  # "aggressor": real trades with a known side
+    needs: str | None = None  # "aggressor": real trades with a known side; "pair": a partner symbol
 
 
 TIMEFRAMES = ("5m", "15m", "30m", "1h")
@@ -113,7 +113,15 @@ class Grammar:
             block = self.setups.get(b["block"]) or self.filters[b["block"]]
             if block.needs == "aggressor" and not all(INSTRUMENTS[s].binance for s in symbols):
                 raise SpecError(f"{b['block']} needs the real aggressor side, which forex and CFD feeds do not have")
+            if block.needs == "pair" and not all(s in PAIRS for s in symbols):
+                raise SpecError(f"{b['block']} needs a partner symbol to compare with")
         return sorted(set(symbols))
+
+    def symbols(self, spec):
+        """Every symbol whose prices the method reads: its own and the partners it compares them with."""
+        blocks = [self.setups[spec["setup"]["block"]], *(self.filters[f["block"]] for f in spec["filters"])]
+        pairs = {PAIRS[s][0] for s in spec["universe"]} if any(b.needs == "pair" for b in blocks) else set()
+        return sorted({*spec["universe"], *pairs})
 
     def method_id(self, spec):
         text = json.dumps(self.normal(spec), sort_keys=True, separators=(",", ":"))
@@ -129,7 +137,8 @@ class Grammar:
         groups = UNIVERSES[kinds[rng.integers(len(kinds))]]
         universe = list(groups[rng.integers(len(groups))])
         usable = sorted(n for n, b in self.filters.items()
-                        if b.needs != "aggressor" or all(INSTRUMENTS[s].binance for s in universe))
+                        if all({"aggressor": INSTRUMENTS[s].binance, "pair": s in PAIRS}.get(b.needs, True)
+                               for s in universe))
         count = int(rng.choice([0, 1, 2], p=[0.35, 0.4, 0.25]))
         chosen = rng.choice(usable, size=min(count, len(usable)), replace=False)
         stop, target = (str(rng.choice(list(t))) for t in (STOPS, TARGETS))

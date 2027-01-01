@@ -9,6 +9,7 @@ import pandas as pd
 from ..engine import NEVER
 from ..files import write_json
 from ..methods import library
+from ..methods.context import partner
 from ..methods.library import GRAMMAR
 
 
@@ -47,7 +48,8 @@ def signals_now(market, spec, now):
         s = _view(market, symbol, now)
         if not len(s.bars) or int(s.bars.ts.iloc[-1]) + 300 != now:
             continue
-        o = library.orders(spec, library.Context(s.bars, spec["tf"], s.footprint))
+        pair = partner(symbol, lambda other: _view(market, other, now).bars)
+        o = library.orders(spec, library.Context(s.bars, spec["tf"], s.footprint, pair))
         if o.side[-1]:
             r = library.rules(spec)
             number = lambda x: None if np.isnan(x) else float(x)  # noqa: E731
@@ -89,7 +91,8 @@ class Paper:
                     if len(bars) < 300:
                         continue
                     fp = None if s.footprint is None else s.footprint.iloc[first:].reset_index(drop=True)
-                    t = library.trades(spec, bars, s.costs, fp, start=entry["start"])
+                    pair = partner(symbol, lambda other: self.market.series(other, end - 299).bars)  # noqa: B023
+                    t = library.trades(spec, bars, s.costs, fp, start=entry["start"], pair=pair)
                     parts.append(t.assign(symbol=symbol, method=GRAMMAR.method_id(spec)))
             self._trades[id_] = (pd.concat(parts).sort_values(["entry_ts", "symbol"], ignore_index=True) if parts
                                  else pd.DataFrame(columns=["entry_ts", "exit_ts", "r", "reason", "symbol"]))

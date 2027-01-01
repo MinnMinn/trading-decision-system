@@ -56,7 +56,7 @@ class Loop:
         if not hasattr(self.market, "available"):
             return True
         needs = GRAMMAR.setups[spec["setup"]["block"]].needs == "aggressor"
-        return all(self.market.available(s, needs) for s in spec["universe"])
+        return all(self.market.available(s, needs) for s in GRAMMAR.symbols(spec))
 
     def _generate(self):
         family = str(self.rng.choice(list(WEIGHTS), p=list(WEIGHTS.values())))

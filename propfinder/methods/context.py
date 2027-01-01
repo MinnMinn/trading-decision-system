@@ -9,8 +9,13 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from ..data.mt5 import to_server
 from ..data.store import STEP
+from ..instruments import PAIRS
 
 _BASE = 300
+
+
+class NoPair(ValueError):
+    """The symbol has no partner to compare with."""
 
 
 class Signal(NamedTuple):
@@ -124,12 +129,21 @@ def resample(bars, tf):
     return pd.DataFrame(out)[complete].reset_index(drop=True)
 
 
+def partner(symbol, bars_of):
+    """What a Context needs to read the partner of `symbol`, loaded only when a block asks. None when it has none."""
+    if symbol not in PAIRS:
+        return None
+    other, sign = PAIRS[symbol]
+    return lambda: (bars_of(other), sign)
+
+
 class Context:
     """One symbol on one timeframe."""
 
-    def __init__(self, bars, tf, footprint=None):
+    def __init__(self, bars, tf, footprint=None, pair=None):
         self.bars, self.tf, self.step = bars, tf, STEP[tf]
         self.footprint = footprint  # rows aligned to `bars`
+        self.pair = pair  # from `partner`
         f = resample(bars, tf)
         self.frame, self.last = f, f["last"].to_numpy()
         self.o, self.h, self.l, self.c, self.v = (f[k].to_numpy() for k in ("open", "high", "low", "close", "volume"))
@@ -149,6 +163,23 @@ class Context:
     @cached_property
     def atr(self):
         return mean(self.true_range, 14)
+
+    @cached_property
+    def pair_range(self):
+        """(high, low) of the partner in each bar, upside down when it moves opposite. NaN unless the partner's price at
+        the bar's very end is there, so live and history agree on what was known."""
+        if self.pair is None:
+            raise NoPair("no partner to compare with")
+        bars, sign = self.pair()
+        high, low = np.full(len(self), np.nan), np.full(len(self), np.nan)
+        if len(bars):
+            f = resample(bars, self.tf)
+            wall = f.wall.to_numpy()
+            whole = to_server(bars.ts.to_numpy())[f["last"].to_numpy()] + _BASE >= wall + self.step
+            _, mine, its = np.intersect1d(self.wall, wall[whole], return_indices=True)
+            h, lo = f.high.to_numpy()[whole][its], f.low.to_numpy()[whole][its]
+            high[mine], low[mine] = (h, lo) if sign > 0 else (-lo, -h)
+        return high, low
 
     @cached_property
     def minute(self):

@@ -14,7 +14,7 @@ from .data.quality import dense_start, drop_phantom_closes, usable
 from .data.store import Store
 from .footprint import FOOTPRINT
 from .instruments import INSTRUMENTS
-from .methods.context import Context
+from .methods.context import Context, partner
 from .splits import split
 
 FIRST = int(pd.Timestamp("2015-01-01", tz="UTC").timestamp())  # older spreads and volatility say little about today
@@ -62,7 +62,7 @@ class Market:
     def context(self, symbol, tf, end):
         def make():
             s = self.series(symbol, end)
-            return s, Context(s.bars, tf, s.footprint)
+            return s, Context(s.bars, tf, s.footprint, partner(symbol, lambda other: self.series(other, end).bars))
         return self._contexts.remember((symbol, tf, end), make)
 
     def forget(self):
