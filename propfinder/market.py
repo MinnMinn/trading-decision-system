@@ -1,5 +1,6 @@
 """Hands out price history per symbol, never past the moment asked for."""
 import hashlib
+import time
 from collections import OrderedDict
 from pathlib import Path
 from typing import NamedTuple
@@ -97,7 +98,7 @@ class StoreMarket(Market):
         inst = INSTRUMENTS[symbol]
         source = "binance" if inst.binance else "mt5"
         bars = self.store.read(source, symbol, "5m", start=FIRST)
-        bars = usable(bars, 300, self.now or int(bars.ts.iloc[-1]) + 300)
+        bars = usable(bars, 300, self.now or time.time())
         begin = dense_start(bars, 300)
         if begin is None:
             raise FileNotFoundError(f"{symbol}: too few bars to test on")

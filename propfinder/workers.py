@@ -11,6 +11,16 @@ class WorkerDied(RuntimeError):
     """The process running this job ended without an answer, repeatedly."""
 
 
+def attempt(f, tries=3):
+    """The machine this runs on miscalculates now and then; a real defect fails every time."""
+    for left in range(tries - 1, -1, -1):
+        try:
+            return f()
+        except Exception:
+            if not left:
+                raise
+
+
 def stream(work, next_job, count, initializer=None, idle=None):
     """Yield (job, value, error) as jobs finish. `next_job()` returns None when there is nothing to do; the stream ends
     once nothing is left running either, unless `idle()` says to keep asking. A dead process takes all its siblings'

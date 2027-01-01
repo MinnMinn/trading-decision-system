@@ -104,7 +104,7 @@ def test_pms_4_no_lookahead_noise_pays_nothing():
 
     from propfinder.methods.context import Context
     from propfinder.methods.library import STARTERS, trades
-    from propfinder.pipeline import attempt
+    from propfinder.workers import attempt
 
     def collect():
         found = {}

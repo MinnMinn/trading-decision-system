@@ -3,15 +3,16 @@ import datetime as dt
 import logging
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 
 from ..footprint import FOOTPRINT, build_stream
 from ..instruments import INSTRUMENTS
+from ..workers import attempt, stream
 from . import binance, mt5
-from .store import Store, save_array
+from .store import Store, load_array, save_array
 
 ROOT = Path("data/market")
 log = logging.getLogger(__name__)
@@ -49,7 +50,8 @@ def pull_mt5(root=ROOT, symbols=None):
             (root / "spreads").mkdir(exist_ok=True)
             np.savez(root / "spreads" / f"{symbol}.npz", hourly=hourly, price=price)
             first = 2010 if INSTRUMENTS[symbol].kind in ("forex", "metal") else 2017
-            log.info("%s: %d bars", symbol, mt5.pull_bars(terminal, store, symbol, first, this_year, hourly, price))
+            n = attempt(partial(mt5.pull_bars, terminal, store, symbol, first, this_year, hourly, price))
+            log.info("%s: %d bars", symbol, n)
         except mt5.TerminalError as e:
             log.error("%s", e)
     terminal.shutdown()
@@ -60,10 +62,13 @@ def _footprint_month(root, symbol, period):
     if body is None:
         return symbol, period, 0
     fp = build_stream(binance.ticks(body), 300)
-    Store(root, FOOTPRINT).folder("binance", symbol, "5m").mkdir(parents=True, exist_ok=True)
     (root / "fp_parts").mkdir(exist_ok=True)
     save_array(root / "fp_parts" / f"{symbol}-{period}.npy", fp)
     return symbol, period, len(fp)
+
+
+def _footprint_job(job):
+    return _footprint_month(*job)
 
 
 def _each_month(kind, root, symbols):
@@ -76,30 +81,26 @@ def _each_month(kind, root, symbols):
 def pull_klines(root=ROOT, symbols=None):
     store = Store(root)
     for symbol, period in _each_month("klines", root, symbols):
-        n = binance.pull_klines(store, symbol, period)
+        n = attempt(partial(binance.pull_klines, store, symbol, period))
         _mark(_marker(root, "klines", symbol, period), n)
         log.info("klines %s %s: %d", symbol, period, n)
 
 
 def pull_footprints(root=ROOT, symbols=None, workers=2):
     """Workers only write their own part file; this process alone merges, so no two writers share a store file."""
-    from .store import load_array
     store = Store(root, FOOTPRINT)
-    with ProcessPoolExecutor(workers) as pool:
-        jobs = {pool.submit(_footprint_month, root, s, p): (s, p) for s, p in _each_month("footprints", root, symbols)}
-        for job in as_completed(jobs):
-            symbol, period = jobs[job]
-            try:
-                _, _, n = job.result()
-            except Exception as e:  # one bad month must not stop the rest; it is retried on the next run
-                log.error("footprint %s %s failed: %s", symbol, period, e)
-                continue
-            if n:
-                part = root / "fp_parts" / f"{symbol}-{period}.npy"
-                store.write("binance", symbol, "5m", load_array(part))
-                part.unlink()
-            _mark(_marker(root, "footprints", symbol, period), n)
-            log.info("footprint %s %s: %d bars", symbol, period, n)
+    todo = iter([(root, s, p) for s, p in _each_month("footprints", root, symbols)])
+    for (_, symbol, period), got, error in stream(_footprint_job, lambda: next(todo, None), workers):
+        if error:  # one bad month must not stop the rest; it is retried on the next run
+            log.error("footprint %s %s failed: %s", symbol, period, error)
+            continue
+        n = got[2]
+        if n:
+            part = root / "fp_parts" / f"{symbol}-{period}.npy"
+            store.write("binance", symbol, "5m", load_array(part))
+            part.unlink()
+        _mark(_marker(root, "footprints", symbol, period), n)
+        log.info("footprint %s %s: %d bars", symbol, period, n)
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ from .funds import PROGRAMS, challenge
 from .methods import library
 from .methods.library import GRAMMAR
 from .stats import metrics
+from .workers import attempt
 
 MIN_DISCOVERY, MIN_CONFIRM = 150, 40
 DISCOVERY_P = 0.02
@@ -76,16 +77,6 @@ def discover(spec, market):
 
 class Unstable(RuntimeError):
     """Repeated calculations would not agree."""
-
-
-def attempt(f, tries=3):
-    """The machine this runs on miscalculates now and then; a real defect fails every time."""
-    for left in range(tries - 1, -1, -1):
-        try:
-            return f()
-        except Exception:
-            if not left:
-                raise
 
 
 def agreed(f, market, same=lambda x: x, first=None):

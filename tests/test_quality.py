@@ -68,3 +68,21 @@ def test_pms_2_history_too_sparse_to_be_intraday_is_cut(make_bars):
     got = dense_start(pd.concat([sparse, dense], ignore_index=True), 300)
     assert 0 <= got - int(dense.ts.iloc[0]) < 30 * 86400  # never a sparse bar; at most one partial block lost
     assert dense_start(sparse, 300) is None
+
+
+def test_pms_2_data_quality_impossible_times_are_never_stored(make_bars, tmp_path):
+    """One flipped bit turned a 2018 bar into a 2086 bar; the store must refuse it."""
+    from propfinder.data.store import BadTime, Store
+    good = make_bars([1.0, 1.1, 1.2])
+    for wrong in (int(good.ts[1]) + 2**31, int(good.ts[1]) + 1, 5):
+        bad = good.copy()
+        bad.loc[1, "ts"] = wrong
+        with pytest.raises(BadTime):
+            Store(tmp_path).write("x", "EURUSD", "5m", bad)
+    assert Store(tmp_path).symbols("x") == []
+
+
+def test_pms_2_data_quality_an_empty_folder_is_not_a_symbol(tmp_path):
+    from propfinder.data.store import Store
+    (tmp_path / "bars" / "x" / "LTCUSD" / "5m").mkdir(parents=True)
+    assert Store(tmp_path).symbols("x") == []

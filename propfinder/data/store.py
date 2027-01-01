@@ -1,5 +1,6 @@
 """Bars on disk: one .npy record array per source, symbol, timeframe and UTC year. Times are bar-open epoch seconds."""
 import os
+import time
 from pathlib import Path
 
 import numpy as np
@@ -7,6 +8,11 @@ import pandas as pd
 
 COLUMNS = ["ts", "open", "high", "low", "close", "volume", "spread", "buy", "sell"]
 STEP = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400}
+_OLDEST = 946_684_800  # 2000-01-01
+
+
+class BadTime(ValueError):
+    """A bar carries a time no bar can have."""
 
 
 def frame(df, columns=COLUMNS):
@@ -38,6 +44,10 @@ class Store:
     def write(self, source, symbol, tf, df):
         """Merge by time; a later write of the same bar wins, so repeating an import changes nothing."""
         df = frame(df, self.columns)
+        ts = df.ts.to_numpy()
+        wrong = (ts < _OLDEST) | (ts > time.time() + 86400) | (ts % STEP[tf] != 0)
+        if wrong.any():
+            raise BadTime(f"{source} {symbol} {tf}: {int(wrong.sum())} bars with an impossible time")
         folder = self.folder(source, symbol, tf)
         folder.mkdir(parents=True, exist_ok=True)
         years = df.ts.to_numpy().astype("datetime64[s]").astype("datetime64[Y]").astype(int) + 1970
@@ -63,4 +73,4 @@ class Store:
 
     def symbols(self, source):
         base = self.base / source
-        return sorted(p.name for p in base.iterdir()) if base.exists() else []
+        return sorted({p.parents[1].name for p in base.glob("*/*/*.npy")})

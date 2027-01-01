@@ -9,8 +9,8 @@ from worlds import World
 from propfinder.book import assemble
 from propfinder.ledger import Ledger
 from propfinder.methods.library import GRAMMAR
-from propfinder.pipeline import Pipeline, attempt
-from propfinder.workers import stream
+from propfinder.pipeline import Pipeline
+from propfinder.workers import attempt, stream
 
 FAMILIES = ("session", "ict", "wyckoff", "trend", "breakout", "reversion")
 
