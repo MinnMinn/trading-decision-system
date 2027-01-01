@@ -1,0 +1,34 @@
+%% Deployment view
+flowchart TB
+  subgraph mac[macOS host: launchd]
+    ls[com.tyme.trading.scanner<br/>every 60 s]
+    lp[com.tyme.trading.pilot.futures<br/>KeepAlive]
+    lf[com.tyme.trading.forward<br/>every 300 s, manual install]
+    caf[caffeinate -dims]
+  end
+  subgraph win[Windows host: Task Scheduler]
+    ws[scanner task<br/>every 1 min]
+    wp[pilot keep-alive task<br/>every 5 min + logon]
+    wf[TYME Forward Cycle<br/>every 5 min, install-forward-task.ps1]
+    ka[keepawake process]
+    mt5[MT5 terminal<br/>ExportOHLCV + OrderBridge EAs]
+    bm[Bookmap + recorder add-on]
+    rec[bookmap_recorder.py, manual]
+  end
+  subgraph sess[Open Claude session]
+    cr[crons: publish-tick 5 min,<br/>journal-publish 15 min]
+  end
+  subgraph gh[GitHub hosted runners]
+    wf1[fund-search, benchmark: dispatch]
+    wf2[prop-search, stability-full:<br/>research branch push or dispatch]
+  end
+  ls --> scan[scan-loop.sh]
+  ws --> scan
+  scan --> mr[model-read.sh, detached claude -p]
+  lp --> loop[pilot-loop.sh]
+  wp --> loop
+  lf --> fc[forward_cycle.py]
+  wf --> fc
+  fc --> mt5
+  loop --> mt5
+  bm --> rec

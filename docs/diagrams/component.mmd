@@ -1,0 +1,58 @@
+%% C4 component view: the two order paths and their shared gates
+flowchart LR
+  subgraph registries[Registry readers]
+    ins[instruments.py]
+    prov[providers.py]
+    ts[trading_system.py]
+    reg[registry.py]
+    env[trading_env.py]
+  end
+  subgraph gates[Decision gates]
+    norm[normalized.py + quality.py]
+    ev[event_risk.py]
+    ap[account_profile.py]
+    rm[risk_model.py]
+    order[decision_order.py]
+    es[execution_safety.py]
+  end
+  subgraph analytics[Analytics]
+    live[live_rules.py]
+    scan[ict-scan.py]
+    wy[wyckoff_rules.py]
+    struct[structures.py]
+    htf[htf_context.py]
+  end
+  sr[strategy-runner.py]
+  fd[fvg_demo.py]
+  ff[research/fvg_forward.py + edge_census.py]
+  bsh[binance-futures-testnet-order.sh]
+  mtb[mt5-order-bridge.py]
+  ea[OrderBridge.mq5]
+  sr --> norm
+  sr --> live
+  sr --> wy
+  sr --> ev
+  sr --> ap
+  sr --> rm
+  sr --> order
+  sr --> es
+  sr --> ts
+  sr --> reg
+  live --> scan
+  live --> htf
+  struct --> scan
+  fd --> ff
+  fd --> reg
+  fd --> ev
+  fd --> env
+  fd --> prov
+  sr --> prov
+  sr --> ins
+  reg --> ts
+  reg --> ap
+  reg --> ins
+  reg --> prov
+  sr --> bsh
+  sr --> mtb
+  fd --> mtb
+  mtb --> ea

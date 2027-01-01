@@ -1,0 +1,47 @@
+%% C4 container view (flowchart notation)
+flowchart TB
+  op([Owner / operator])
+  subgraph ext[External]
+    binance[(Binance REST<br/>public data + USDT-M / Spot)]
+    mt5t[MetaTrader 5 terminal]
+    bm[Bookmap desktop]
+    gha[GitHub Actions]
+    claude[Claude CLI / session]
+    pages[Published artifact pages]
+  end
+  subgraph sys[trading-decision-system, one repository on one host]
+    scanner[Scanner loop<br/>scan-loop.sh + ict-scan.py]
+    pilot[Pilot loop<br/>pilot-loop.sh + strategy-runner.py]
+    forward[Forward cycle<br/>forward_cycle.py + fvg_demo.py]
+    model[Headless model reads<br/>model-read.sh]
+    session[Claude commands, agents, skills<br/>.claude/]
+    auto[Automation switch<br/>automation.py]
+    research[Research and backtest CLIs]
+    recorder[Bookmap recorder<br/>bookmap_recorder.py]
+    reg[(JSON registries<br/>docs/architecture/)]
+    files[(Runtime files<br/>data/, trades/)]
+  end
+  op --> auto
+  op --> session
+  auto --> scanner
+  auto --> pilot
+  scanner -->|klines| binance
+  scanner -->|events, prelim| files
+  scanner --> model
+  model --> claude
+  session --> claude
+  claude --> pages
+  pilot -->|orders, testnet| binance
+  pilot -->|order bridge files| mt5t
+  forward -->|demo orders via bridge files| mt5t
+  mt5t -->|OHLCV export files| files
+  scanner --- reg
+  pilot --- reg
+  forward --- reg
+  pilot --- files
+  forward --- files
+  research --- files
+  research --- reg
+  gha --> research
+  bm -->|named pipe, one way| recorder
+  recorder -->|public data only| binance

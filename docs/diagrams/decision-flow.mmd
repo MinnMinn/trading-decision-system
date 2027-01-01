@@ -1,0 +1,26 @@
+%% Data and decision flow
+flowchart TB
+  subgraph data[Data]
+    b[fetch-binance-klines.sh] --> c[(data/live JSON)]
+    m[ExportOHLCV.mq5] --> t[mt5_time.py sync] --> c
+  end
+  subgraph pilot[Pilot: strategy-runner.py, per signal]
+    c --> q[1-2 instrument, quality]
+    q --> e3[3-5 event precheck, session, account]
+    e3 --> s[6-10 method, evidence, setup, entry / HTF gate]
+    s --> r[11-13 expectation, risk calc, risk check]
+    r --> e14[14 final event check]
+    e14 --> el[16 eligibility]
+    el -->|no reason| x[17 place order]
+    el -->|any reason| sk[log signal with decision_trace, skip]
+  end
+  subgraph fwd[Forward executor: fvg_demo.py, per account]
+    c --> g[DEMO bridge, right terminal, STOP files]
+    g --> mg[manage open positions first]
+    mg --> d[fresh bars, no hole, event window, sizing]
+    d --> o[limit or market via MT5 bridge]
+  end
+  subgraph research[Research path, never on the order path]
+    h[(data/history)] --> bt[backtest-methods.py] --> st[stability-report.py] --> rk[rank-setups.py] --> ps[(pilot-selection.json)]
+  end
+  ps --> s

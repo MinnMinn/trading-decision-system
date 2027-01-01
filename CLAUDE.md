@@ -2608,3 +2608,4 @@ convenience and latency.
 ============================================================
 
 ALWAYS DOUBLE CHECK REQUIREMENTS FROM "/Users/tungnguyen/TYME/Trading/CLAUDE.md" AFTER FINISHED ANY FEATURE FOR ENSURE DON'T MISS ANYTHING
+@AGENTS.md
