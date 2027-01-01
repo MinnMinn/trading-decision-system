@@ -122,10 +122,10 @@ Files: propfinder/loop.py, tests/test_loop.py
 ## T16: Trang theo dõi trên máy
 Blocked by: T15
 Covers: PMS-27, PMS-28, PMS-29
-- [ ] Kết quả mới hiện trong 10 giây
-- [ ] Ngừng quá 5 phút hiện "mất tín hiệu"
-- [ ] Nhãn backtest, giấy, demo tách riêng
-- [ ] Ảnh chụp bốn khổ không có lỗi console
+- [x] Kết quả mới hiện trong 10 giây
+- [x] Ngừng quá 5 phút hiện "mất tín hiệu"
+- [x] Nhãn backtest, giấy, demo tách riêng
+- [x] Ảnh chụp bốn khổ không có lỗi console
 Test: python -m pytest tests/test_web.py
 Files: propfinder/web/snapshot.py, propfinder/web/server.py, propfinder/web/index.html, tests/test_web.py
 

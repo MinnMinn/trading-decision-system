@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PropFinder theo dõi</title>
+<meta name="claude:search" content="Trang theo dõi một vòng lặp tự tìm và kiểm chứng phương pháp giao dịch cho các bài thi quỹ. Xem số phép thử, bảng xếp hạng, đường lãi lỗ, xác suất qua bài thi từng quỹ, lệnh giấy, lệnh demo và biểu đồ nến có điểm vào, stop, mục tiêu. Nền trắng, chữ serif lớn, điểm nhấn xanh cổ vịt. Còn gọi là trading research dashboard.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#eef2f2);--soft:light-dark(#586066,#a3afb2);
+--rule:light-dark(#d9dcde,#2b373a);--field:light-dark(#f1f4f4,#142023);--teal:light-dark(#0b5d63,#5cc3ca);--band:light-dark(#0b5d63,#0f3438);
+--dot:light-dark(#aab1b4,#59676b);--blue:light-dark(#257de0,#338ced);--orange:light-dark(#d9561a,#e76624);
+--good:light-dark(#006c10,#3ccb52);--bad:light-dark(#c02f30,#f07a7a);--warn:light-dark(#8a5a00,#fbb315)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(26px,3.6vw,52px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}
+.band+.band{border-top:1px solid var(--rule)}
+h1,h2,.big{font-family:Cambria,"Times New Roman",serif;font-weight:400;line-height:1.1;margin:0}
+.band>h1,.band>h2,.band>p{margin-inline:auto;max-width:1240px}
+h1{font-size:clamp(30px,4.3vw,50px);text-wrap:balance}h2{font-size:clamp(24px,2.6vw,32px);text-wrap:balance}
+h3{font-size:17px;margin:0 0 6px}p{margin-block:8px;max-width:72ch}.soft{color:var(--soft)}small,.small{font-size:14px}
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;margin-bottom:22px}
+.top b{font-size:18px}.state{display:inline-flex;gap:8px;align-items:center;font-size:15px}
+.state::before{content:"";flex:none;width:11px;height:11px;border-radius:50%;background:var(--good)}
+.state.off::before{background:var(--bad);border-radius:2px}.state.copy::before{background:var(--teal)}
+.hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);margin-top:26px;align-items:stretch}
+.facts{display:grid;align-content:space-between;border-top:3px solid var(--teal)}
+.facts div{padding:12px 0;border-bottom:1px solid var(--rule)}.facts div:last-child{border:0}
+.big{font-size:clamp(28px,3vw,40px);display:block;font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;overflow:visible}svg text{font:13px "Segoe UI",system-ui,sans-serif;fill:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--soft);margin:6px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.steps{display:grid;gap:12px;margin-top:20px}.step{display:grid;grid-template-columns:minmax(0,19em) minmax(0,1fr);gap:4px 20px;align-items:center}
+.narrow .step{grid-template-columns:minmax(0,1fr)}
+.bar{display:flex;align-items:center;gap:10px}.bar i{display:block;height:22px;border-radius:0 4px 4px 0;background:var(--teal);min-width:2px;flex:none;max-width:calc(100% - 5em)}
+.bar b{font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:600;font-size:14px;color:var(--soft);padding:8px 12px 8px 0;border-bottom:2px solid var(--ink);vertical-align:bottom}
+td{padding:11px 12px 11px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+.pick{all:unset;cursor:pointer;display:block;min-height:44px;color:var(--teal);font-weight:600}.pick:hover{text-decoration:underline}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}tr[aria-selected=true] td{background:var(--field)}
+.tag{display:inline-block;border:1px solid currentColor;border-radius:4px;padding:1px 8px;font-size:14px;font-weight:600;white-space:nowrap}
+.tag.ok{background:var(--good);color:var(--bg);border-color:var(--good)}.tag.maybe{color:var(--warn)}.tag.no{color:var(--soft)}
+.src{font-size:13px;font-weight:400;color:var(--soft);border:1px dashed var(--soft);border-radius:4px;padding:0 6px;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(20px,4vw,56px);margin-top:20px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 20px;margin:18px 0}.nums b{display:block;font:400 25px/1.2 Cambria,"Times New Roman",serif}
+.nums span{font-size:14px;color:var(--soft)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.tabs button{font:inherit;font-size:15px;min-height:44px;padding:6px 14px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+.gauge{height:12px;background:var(--field);border:1px solid var(--rule);border-radius:4px;overflow:hidden}.gauge i{display:block;height:100%;background:var(--orange)}
+.up{color:var(--good)}.down{color:var(--bad)}.empty{background:var(--field);padding:18px 20px;border-radius:6px;margin-top:16px}
+ul.list{list-style:none;margin:14px 0 0;padding:0}ul.list li{padding:11px 0;border-bottom:1px solid var(--rule)}
+dl{columns:2 300px;column-gap:48px;margin-block:18px 0}dt{font-weight:600;break-after:avoid}dd{margin:0 0 14px;color:var(--soft);break-inside:avoid}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:7px 11px;border-radius:5px;font-size:14px;max-width:260px;white-space:pre-line}
+footer.band{background:var(--band);color:#fff}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:1fr 1fr;gap:0 20px}.facts div:nth-last-child(2){border:0}.step{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0 3px 8.5em}.stack td::before{content:attr(data-l);float:left;width:8em;margin-left:-8.5em;color:var(--soft);font-size:14px}.stack td:first-child{padding-left:0}.stack td:first-child::before{content:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="top"><b>PropFinder</b><span class="state off" id="state" role="status">Đang tải dữ liệu</span></div>
+  <h1 id="title">Máy đang tìm phương pháp giao dịch qua được bài thi quỹ</h1>
+  <p class="soft">Máy tự ghép một phương pháp, thử trên nhiều năm giá thật có tính đủ phí, rồi kiểm tra lại trên phần giá nó chưa từng thấy. Chỉ phương pháp qua hết các vòng mới được gọi là ĐẠT.</p>
+  <div class="hero">
+    <div>
+      <h3>Mỗi chấm là một phương pháp đã thử</h3>
+      <div class="legend"><span><i style="background:var(--dot)"></i>Bị loại</span><span><i style="background:var(--blue)"></i>Qua vòng 1</span><span><i style="background:var(--orange)"></i>Qua vòng 2</span></div>
+      <svg id="dots" height="340" role="img" aria-label="Biểu đồ chấm: lãi trung bình mỗi lệnh theo số lệnh"></svg>
+    </div>
+    <div class="facts" id="facts"></div>
+  </div>
+</header>
+
+<section class="band">
+  <h2>Phễu lọc: càng xuống dưới càng khó</h2>
+  <p class="soft">Thử nhiều thì sẽ có phương pháp ăn may. Vì vậy mỗi vòng dùng một phần giá khác, và chuẩn tự siết lại khi số lần thử tăng.</p>
+  <div class="steps" id="funnel"></div>
+</section>
+
+<section class="band">
+  <h2>Bảng xếp hạng</h2>
+  <p class="soft">Những phương pháp đã đi tới vòng kiểm tra lại, tốt nhất ở trên. Mọi con số ở đây là thử trên giá quá khứ. Bấm vào tên để xem chi tiết.</p>
+  <div id="table"></div>
+  <div id="detail"></div>
+</section>
+
+<section class="band">
+  <h2>Chạy trên giá mới</h2>
+  <p class="soft">Lệnh giấy chỉ ghi sổ, không gửi đi đâu. Lệnh demo được gửi tới tài khoản thử của sàn, bằng tiền ảo. Cả hai không dùng tiền thật.</p>
+  <div class="two">
+    <div><h3>Lệnh giấy <span class="src">Lệnh giấy</span></h3><div id="paper"></div></div>
+    <div><h3>Lệnh demo <span class="src">Demo</span></h3><div id="demo"></div></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="two">
+    <div><h2>Từng nhóm phương pháp</h2><div id="families"></div></div>
+    <div><h2>Ý tưởng mới của Claude</h2><p class="soft">Mỗi giờ tối đa 3 ý tưởng, chỉ ghép từ các khối đã kiểm tra.</p><ul class="list" id="ideas"></ul></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="two">
+    <div><h2>Vừa thử xong</h2><div id="recent"></div></div>
+    <div><h2>Sự cố gần đây</h2><ul class="list" id="errors"></ul></div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Hiểu các từ trên trang này</h2>
+  <dl>
+    <dt>R (rủi ro)</dt><dd>Số tiền chấp nhận mất ở một lệnh. Lãi 2R là lãi gấp đôi số tiền đã đặt vào rủi ro.</dd>
+    <dt>Tỉ lệ thắng và R:R</dt><dd>R:R là lãi trung bình của lệnh thắng chia cho lỗ trung bình của lệnh thua. Thắng 40% vẫn có lãi nếu R:R từ 2 trở lên.</dd>
+    <dt>Lãi trung bình mỗi lệnh</dt><dd>Sau khi trừ spread, hoa hồng, phí qua đêm và trượt giá. Trên 0 mới có lãi.</dd>
+    <dt>Khoảng tin cậy</dt><dd>Vùng mà lãi trung bình thật có khả năng nằm trong đó tới 95%. Nếu vùng này chứa số 0 thì chưa chắc có lãi.</dd>
+    <dt>Dữ liệu niêm phong</dt><dd>Phần giá mới nhất, mỗi phương pháp chỉ được mở một lần. Đây là bài thi cuối.</dd>
+    <dt>Sụt giảm</dt><dd>Đoạn lỗ sâu nhất tính từ đỉnh.</dd>
+    <dt>Qua bài thi quỹ</dt><dd>Máy cho phương pháp thi thử 2.000 lần theo luật của từng quỹ rồi đếm số lần qua.</dd>
+    <dt>Lợi thế còn một nửa</dt><dd>Thực tế thường kém hơn quá khứ. Con số này cho biết điều gì xảy ra nếu lãi chỉ còn một nửa.</dd>
+    <dt>ĐẠT</dt><dd>Qua bài thi từ 70% số lần, cháy tài khoản dưới 10%, và vẫn qua từ 50% khi lợi thế còn một nửa.</dd>
+    <dt>Ứng viên</dt><dd>Đã lặp lại được ở vòng 2, nhưng chưa qua vòng niêm phong hoặc còn thiếu dữ liệu mới.</dd>
+    <dt>Stop và mục tiêu</dt><dd>Stop là mức giá tự cắt lỗ. Mục tiêu là mức giá tự chốt lãi.</dd>
+    <dt>Backtest</dt><dd>Thử phương pháp trên giá quá khứ. Kết quả tốt ở đây chưa bảo đảm tương lai.</dd>
+  </dl>
+</section>
+<footer class="band"><p>Đây là nghiên cứu, không phải lời khuyên đầu tư. Không có gì trên trang này bảo đảm lãi hoặc bảo đảm qua bài thi. Luật quỹ lấy từ nguồn thứ ba, cần đối chiếu với trang chính thức trước khi trả phí.</p><p class="small">Backtest và lệnh giấy chưa lọc tin tức, vì không có lịch tin quá khứ đầy đủ. Lệnh demo thì có.</p></footer>
+<div id="tip" hidden></div>
+<script>
+{
+const POLL = 5000;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const num = (x, d = 0) => x == null ? '–' : x.toLocaleString('vi-VN', {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = x => x == null ? '–' : num(x * 100) + '%';
+const r = x => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math.abs(x), 2) + 'R';
+const tone = x => x > 0 ? 'up' : 'down';
+const day = t => new Date(t * 1000).toLocaleDateString('vi-VN', {day: '2-digit', month: '2-digit', year: 'numeric'});
+const when = t => new Date(t * 1000).toLocaleString('vi-VN', {hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'});
+const tag = l => `<span class="tag ${{'ĐẠT': 'ok', 'Ứng viên': 'maybe'}[l] || 'no'}">${esc(l)}</span>`;
+const rows = (heads, body) => `<table class="stack"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
+const few = (list, n) => esc(list.slice(0, n).join(', ') + (list.length > n ? ` và ${list.length - n} mã nữa` : ''));
+const WHY = {stop: 'Chạm stop', target: 'Đạt mục tiêu', time: 'Hết giờ giữ lệnh', end: 'Đang mở'};
+const STATE = {intent: 'Đang gửi', unknown: 'Đang đối chiếu', resting: 'Chờ khớp', open: 'Đang mở', closed: 'Đã đóng', refused: 'Bị chặn', cancelled: 'Đã hủy', lost: 'Không gửi được'};
+let data = null, drawn = '', chosen = null, example = 0;
+
+const tip = $('tip');
+addEventListener('pointermove', e => {
+  const t = e.target.closest?.('[data-t]');
+  tip.hidden = !t;
+  if (!t) return;
+  tip.textContent = t.dataset.t;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + 'px';
+});
+
+function dots() {
+  const svg = $('dots'), w = svg.clientWidth, h = 340, d = data?.research?.dots || [];
+  if (!w) return;
+  const left = 46, top = 8, bottom = 44, cap = .6, x0 = Math.log(50), x1 = Math.log(Math.max(5000, ...d.map(p => p[1])));
+  const x = n => left + (Math.log(n) - x0) / (x1 - x0) * (w - left - 12);
+  const y = v => top + (cap - Math.max(-cap, Math.min(cap, v))) / (2 * cap) * (h - top - bottom);
+  const grid = [-.6, -.3, 0, .3, .6].map(v => `<line x1="${left}" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v ? 'rule' : 'ink'})"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), 1)}R</text>`).join('');
+  const ticks = [50, 200, 1000, 5000, 20000, 100000].filter(n => Math.log(n) <= x1 + .01).map(n => `<text x="${x(n)}" y="${h - 24}" text-anchor="middle">${num(n)}</text>`).join('');
+  const names = data?.research?.families.map(f => f.name) || [], c = ['var(--dot)', 'var(--blue)', 'var(--orange)'];
+  svg.innerHTML = grid + ticks + `<text x="${left}" y="${h - 4}">Số lệnh (ngang), lãi mỗi lệnh (dọc)</text>`
+    + [...d].sort((a, b) => a[3] - b[3]).map(p => `<circle cx="${x(p[1])}" cy="${y(p[2])}" r="${[2.6, 4.5, 6][p[3]]}" fill="${c[p[3]]}" fill-opacity="${p[3] ? 1 : .55}" stroke="var(--bg)" stroke-width="${p[3] ? 1.5 : 0}" data-t="${esc(names[p[0]])}\n${r(p[2])} mỗi lệnh, ${num(p[1])} lệnh"/>`).join('')
+    + `<text x="${w - 4}" y="${y(.3) + 18}" text-anchor="end" style="fill:var(--ink)">Trên vạch 0 là có lãi</text>`;
+}
+
+const bars = (list, most) => list.map(([label, note, v, text]) => `<div class="step"><div><b>${esc(label)}</b>${note ? `<div class="small soft">${esc(note)}</div>` : ''}</div><div class="bar"><i style="width:${most ? Math.max(0, v / most * 100) : 0}%"></i><b>${esc(text)}</b></div></div>`).join('');
+
+function head() {
+  const s = data.research, f = s?.funnel, st = data.status, state = $('state');
+  state.className = 'state ' + (data.public ? 'copy' : data.lost ? 'off' : '');
+  state.textContent = data.public ? `Bản chụp lúc ${when(data.served)}, cập nhật mỗi giờ khi Claude Code đang mở`
+    : data.lost ? `Mất tín hiệu${st.at ? ' từ ' + when(st.at) : ''}` : `Đang chạy, cập nhật ${new Date(st.at * 1000).toLocaleTimeString('vi-VN')}`;
+  if (!s) return;
+  $('title').textContent = f.passed ? `${num(f.passed)} phương pháp đã ĐẠT sau ${num(f.tried)} phép thử`
+    : f.confirm ? `Chưa có phương pháp nào ĐẠT, ${num(f.confirm)} ứng viên đang được theo dõi`
+    : `Đã thử ${num(f.tried)} phương pháp, chưa có phương pháp nào ĐẠT`;
+  $('facts').innerHTML = [[num(f.tried), 'phương pháp đã thử'], [s.judged ? pct(s.losing / s.judged) : '–', 'trong số đó lỗ sau khi trừ phí'],
+    [num(f.confirm), 'lặp lại được trên giá chưa từng thấy'], [num(f.passed), 'ĐẠT chuẩn bài thi quỹ']].map(([a, b]) => `<div><span class="big">${a}</span><span class="soft">${b}</span></div>`).join('');
+}
+
+function funnel() {
+  const f = data.research.funnel, w = v => Math.log10(v + 1);
+  $('funnel').innerHTML = bars([['Đã thử', 'Trên phần giá dùng để tìm kiếm', f.tried], ['Qua vòng 1', 'Có lãi ở cả hai nửa dữ liệu', f.discovery],
+    ['Qua vòng 2', 'Lặp lại được trên phần giá chưa dùng', f.confirm], ['Đã mở niêm phong', 'Bài thi cuối, mỗi phương pháp một lần', f.sealed],
+    ['ĐẠT', 'Đủ chuẩn qua bài thi quỹ', f.passed]].map(([a, b, v]) => [a, b, w(v), num(v)]), w(f.tried))
+    + '<p class="small soft">Thanh vẽ theo thang logarit để thấy được cả số nhỏ.</p>';
+}
+
+function table() {
+  const m = data.research.methods;
+  if (!m.length) { $('table').innerHTML = '<p class="empty">Chưa có phương pháp nào qua vòng 1. Điều này bình thường: phần lớn ý tưởng giao dịch lỗ sau khi trừ phí.</p>'; return; }
+  const now = m.find(x => x.id === chosen) || m[0];
+  $('table').innerHTML = rows(['Phương pháp', 'Nhãn', 'Kiểu', 'Mã', 'Thắng', 'R:R', 'Lãi mỗi lệnh', 'Số lệnh', 'Qua bài thi'], m.slice(0, 25).map(x => {
+    const k = x.layers.at(-1).metrics;
+    return `<tr aria-selected="${x === now}"><td><button class="pick" data-id="${esc(x.id)}">${esc(x.name)}<br><small class="soft">${esc(x.families.join(', '))}</small></button></td><td data-l="Nhãn">${tag(x.label)}</td><td data-l="Kiểu">${esc(x.style)}</td><td data-l="Mã">${few(x.symbols, 3)}</td><td data-l="Thắng">${pct(k.win_rate)}</td><td data-l="R:R">${num(k.rr, 2)}</td><td data-l="Lãi mỗi lệnh" class="${tone(k.expectancy)}">${r(k.expectancy)}</td><td data-l="Số lệnh">${num(k.trades)}</td><td data-l="Qua bài thi">${pct(x.full?.passed)}</td></tr>`;
+  }).join('')) + '<p class="small soft">Số liệu lấy từ vòng xa nhất mà phương pháp đã tới.</p>';
+  detail(now);
+}
+
+function detail(m) {
+  const k = m.layers.at(-1), v = k.metrics;
+  const facts = [[pct(v.win_rate), 'Tỉ lệ thắng'], [num(v.rr, 2), 'R:R'], [r(v.expectancy), 'Lãi trung bình mỗi lệnh'], [`${r(v.low)} tới ${r(v.high)}`, 'Khoảng tin cậy 95%'],
+    [num(v.trades), 'Số lệnh'], [num(v.per_week, 1), 'Lệnh mỗi tuần'], [num(v.max_drawdown_r, 1) + 'R', 'Sụt giảm sâu nhất'],
+    [m.full?.median_days ? num(m.full.median_days) + ' ngày' : '–', 'Thời gian qua bài thi (trung vị)']];
+  $('detail').innerHTML = `<h2 style="margin-top:36px">${esc(m.name)}</h2><p>${tag(m.label)} <span class="src">Backtest</span></p><p>${esc(m.text)}</p>`
+    + (m.reasons.length ? `<p class="soft">Lý do bị loại: ${esc(m.reasons.join('; '))}.</p>` : '')
+    + (m.waiting ? '<p class="soft">Đang chờ đủ giá mới để mở bài thi cuối: cần ít nhất 60 lệnh và 90 ngày.</p>' : '')
+    + `<div class="nums">${facts.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div><p class="small soft">Tính từ phần “${esc(k.name.toLowerCase())}”.</p>
+    <div class="two"><div><h3>Lãi cộng dồn qua từng phần dữ liệu (R)</h3><svg id="curve" height="${m.programs.length ? 440 : 280}" role="img" aria-label="Đường lãi cộng dồn"></svg></div>
+    <div class="narrow"><h3>Khả năng qua bài thi từng quỹ</h3>${m.programs.length ? `<p class="small soft">Rủi ro mỗi lệnh ${num(m.risk * 100, 2)}%. Hợp nhất với ${esc(m.program)}: qua ${pct(m.full.passed)}, cháy ${pct(m.full.failed)}, còn ${pct(m.half.passed)} khi lợi thế chỉ bằng một nửa.</p><div class="steps">${bars(m.programs.map(p => [p.name, `cháy ${pct(p.failed)}`, p.passed, pct(p.passed)]), 1)}</div>` : '<p class="soft">Không mô phỏng vì phương pháp chưa qua vòng 2.</p>'}</div></div>`
+    + (m.examples.length ? '<h3 style="margin-top:30px">Lệnh ví dụ trên biểu đồ giá</h3><div class="tabs" id="tabs"></div><svg id="candles" height="360" role="img" aria-label="Biểu đồ nến có điểm vào, stop và mục tiêu"></svg><p class="small soft" id="caption"></p>' : '');
+  example = Math.min(example, Math.max(0, m.examples.length - 1));
+  curve(m); candles(m);
+}
+
+function curve(m) {
+  const svg = $('curve'), w = svg.clientWidth, h = svg.clientHeight, left = 46, bottom = 26, top = 24;
+  let base = 0;
+  const parts = m.layers.filter(l => l.curve.length).map(l => { const p = l.curve.map(([t, v]) => [t, v + base]); base = p.at(-1)[1]; return {...l, p}; });
+  if (!parts.length || !w) return;
+  const all = parts.flatMap(l => l.p), t0 = all[0][0], t1 = all.at(-1)[0];
+  const lo = Math.min(0, ...all.map(p => p[1])), hi = Math.max(1, ...all.map(p => p[1]));
+  const x = t => left + (t - t0) / (t1 - t0 || 1) * (w - left - 8), y = v => top + (hi - v) / (hi - lo) * (h - top - bottom);
+  const unit = 10 ** Math.floor(Math.log10(hi - lo)), n = (hi - lo) / unit, step = unit * (n > 5 ? 2 : n > 2 ? 1 : .5), marks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) marks.push(v);
+  const short = {discovery: 'Tìm kiếm', confirmation: 'Kiểm tra lại', sealed: 'Niêm phong'};
+  let free = 0;
+  svg.innerHTML = parts.map((l, i) => {
+      const a = x(l.p[0][0]), b = x(l.p.at(-1)[0]), at = Math.max(a + 4, free);
+      free = at + 88;
+      return `<rect x="${a}" y="${top}" width="${Math.max(0, b - a)}" height="${h - top - bottom}" fill="var(--field)" fill-opacity="${i % 2 ? 1 : 0}"/><text x="${Math.min(at, w - 84)}" y="14" style="fill:var(--ink)">${short[l.layer]}</text>`;
+    }).join('')
+    + marks.map(v => `<line x1="${left}" x2="${w - 8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${Math.abs(v) < step / 2 ? 'soft' : 'rule'})"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${num(Math.abs(v) < step / 2 ? 0 : v, step < 1 ? 1 : 0)}</text>`).join('')
+    + parts.map((l, i) => `<polyline points="${l.p.map(p => x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="var(--${i ? 'orange' : 'blue'})" stroke-width="2" stroke-linejoin="round"/>`).join('')
+    + `<text x="${left}" y="${h - 6}">${day(t0)}</text><text x="${w - 8}" y="${h - 6}" text-anchor="end">${day(t1)}</text><line id="hair" y1="${top}" y2="${h - bottom}" stroke="var(--ink)" visibility="hidden"/>`
+    + `<rect x="${left}" y="${top}" width="${w - left - 8}" height="${h - top - bottom}" fill="transparent" data-t=" " id="hit"/>`;
+  const hair = $('hair'), hit = $('hit');
+  hit.onpointermove = e => {
+    const px = e.clientX - svg.getBoundingClientRect().left, q = all.reduce((a, b) => Math.abs(x(b[0]) - px) < Math.abs(x(a[0]) - px) ? b : a);
+    hair.setAttribute('x1', x(q[0])); hair.setAttribute('x2', x(q[0])); hair.setAttribute('visibility', 'visible');
+    hit.dataset.t = `${r(q[1])} cộng dồn\n${day(q[0])}, ${parts.find(l => l.p.includes(q)).name.toLowerCase()}`;
+  };
+  hit.onpointerleave = () => hair.setAttribute('visibility', 'hidden');
+}
+
+function candles(m) {
+  const svg = $('candles'), e = m.examples[example];
+  if (!svg || !e) return;
+  $('tabs').innerHTML = m.examples.map((x, i) => `<button aria-pressed="${i === example}" data-i="${i}">${esc(x.symbol)} ${day(x.entry_ts)} ${r(x.r)}</button>`).join('');
+  const w = svg.clientWidth, h = 360, slim = w < 560, right = slim ? 8 : 150, top = 16, bottom = 24, b = e.bars;
+  if (!b.length || !w) return;
+  const lines = [['Vào lệnh', e.entry, '--ink'], ['Stop', e.stop, '--bad'], ['Mục tiêu', e.target, '--good']].filter(l => l[1] != null);
+  const prices = [...b.flatMap(c => [c[2], c[3]]), e.entry, e.stop], span = Math.max(...prices) - Math.min(...prices);
+  if (e.target != null && Math.abs(e.target - e.entry) < 1.6 * span) prices.push(e.target);
+  const hi = Math.max(...prices), lo = Math.min(...prices), step = (w - right) / b.length;
+  const y = v => top + (hi - v) / (hi - lo) * (h - top - bottom), mid = i => (i + .5) * step;
+  const near = t => { const i = b.findIndex(c => c[0] > t); return Math.max(0, (i < 0 ? b.length : i) - 1); };
+  const digits = e.entry > 1000 ? 1 : e.entry > 20 ? 3 : 5, a = near(e.entry_ts), z = near(e.exit_ts), used = [];
+  const place = v => { let p = y(v) + 4; while (used.some(u => Math.abs(u - p) < 16)) p += 16; used.push(p); return p; };
+  svg.innerHTML = `<rect x="${mid(a)}" y="${Math.min(y(e.entry), y(e.stop))}" width="${Math.max(2, mid(z) - mid(a))}" height="${Math.abs(y(e.entry) - y(e.stop))}" fill="var(--bad)" fill-opacity=".1"/>`
+    + b.map((c, i) => {
+      const color = c[4] >= c[1] ? 'teal' : 'soft';
+      return `<g data-t="${when(c[0])}\nMở ${num(c[1], digits)}  Đóng ${num(c[4], digits)}\nCao ${num(c[2], digits)}  Thấp ${num(c[3], digits)}"><rect x="${i * step}" y="${top}" width="${step}" height="${h - top - bottom}" fill="transparent"/><line x1="${mid(i)}" x2="${mid(i)}" y1="${y(c[2])}" y2="${y(c[3])}" stroke="var(--${color})"/><rect x="${mid(i) - step * .34}" y="${y(Math.max(c[1], c[4]))}" width="${step * .68}" height="${Math.max(1, Math.abs(y(c[1]) - y(c[4])))}" fill="var(--${color})"/></g>`;
+    }).join('')
+    + lines.filter(l => y(l[1]) >= top - 2 && y(l[1]) <= h - bottom + 2).map(([n, v, c]) => `<line x1="${mid(a)}" x2="${w - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(${c})" stroke-width="1.5" stroke-dasharray="5 4"/>`
+      + (slim ? `<text x="4" y="${y(v) - 4}" style="fill:var(${c})">${n}</text>` : `<text x="${w - right + 6}" y="${place(v)}" style="fill:var(${c})">${n} ${num(v, digits)}</text>`)).join('')
+    + `<circle cx="${mid(a)}" cy="${y(e.entry)}" r="6" fill="var(--blue)" stroke="var(--bg)" stroke-width="2"/><circle cx="${mid(z)}" cy="${y(e.exit)}" r="6" fill="var(--orange)" stroke="var(--bg)" stroke-width="2"/>`
+    + `<text x="0" y="${h - 4}">${when(b[0][0])}</text><text x="${w - right}" y="${h - 4}" text-anchor="end">${when(b.at(-1)[0])}</text>`;
+  $('caption').textContent = `${e.side > 0 ? 'Mua' : 'Bán'} ${e.symbol}, khung ${e.tf}. Chấm xanh là lúc vào, chấm cam là lúc ra. ${WHY[e.reason]}, kết quả ${r(e.r)}.`;
+}
+
+function live() {
+  const l = data.live, names = Object.fromEntries((data.research?.methods || []).map(m => [m.id, m.name]));
+  const list = l ? Object.entries(l.methods) : [], a = l?.brakes, d = l?.demo || [];
+  $('paper').innerHTML = (data.live_lost ? '<p class="down">Mất tín hiệu ở phần theo dõi giá mới.</p>' : '')
+    + (!l ? '<p class="empty">Phần theo dõi giá mới chưa chạy.</p>' : !list.length ? '<p class="empty">Chưa có ứng viên nào để chạy giấy.</p>'
+    : rows(['Phương pháp', 'Nhãn', 'Đã đóng', 'Tổng', 'Mỗi lệnh', 'Dự kiến'], list.map(([id, m]) => {
+      const t = m.paper.reduce((x, y) => x + y.r, 0), n = m.paper.length;
+      return `<tr><td><b>${esc(names[id] || id)}</b><br>${m.stopped ? `<small class="down">Đã dừng: ${esc(m.stopped.reason)}</small>` : `<small class="soft">từ ${day(m.start)}, đang mở ${m.open.length}</small>`}</td><td data-l="Nhãn">${tag(m.label)}</td><td data-l="Đã đóng">${num(n)}</td><td data-l="Tổng" class="${n ? tone(t) : ''}">${n ? r(t) : '–'}</td><td data-l="Mỗi lệnh">${n ? r(t / n) : '–'}</td><td data-l="Dự kiến">${r(m.expected)}</td></tr>`;
+    }).join('')));
+  const gauge = (n, v, max) => `<div style="margin:12px 0"><div class="small">${n}: ${num(Math.max(0, v) * 100, 2)}%, dừng ở ${num(max * 100, 1)}%</div><div class="gauge"><i style="width:${Math.min(100, Math.max(0, v) / max * 100)}%"></i></div></div>`;
+  $('demo').innerHTML = (a ? `<p>${a.blocked ? `<b class="down">Chưa gửi lệnh được:</b> ${esc(a.blocked)}` : '<b class="up">Sẵn sàng gửi lệnh demo</b>'}</p>${a.day_loss == null ? '' : gauge('Lỗ hôm nay', a.day_loss, .025) + gauge('Lỗ tổng', a.total_loss, .08)}` : '')
+    + (d.length ? `<ul class="list">${d.slice(0, 12).map(t => `<li><b>${t.side > 0 ? 'Mua' : 'Bán'} ${esc(t.symbol)}</b> ${esc(STATE[t.state] || t.state)} ${t.r == null ? '' : `<b class="${tone(t.r)}">${r(t.r)}</b>`}<br><small class="soft">${when(t.decided)}${t.reason ? ', ' + esc(t.reason) : ''}</small></li>`).join('')}</ul>` : '<p class="empty">Chưa có lệnh demo nào. Chỉ phương pháp ĐẠT mới được gửi lệnh.</p>')
+    + (l?.news?.length ? `<h3 style="margin-top:18px">Tin mạnh sắp tới</h3><ul class="list">${l.news.slice(0, 5).map(n => `<li>${esc(n[1])} ${esc(n[3])}<br><small class="soft">${when(n[0])}</small></li>`).join('')}</ul>` : '');
+}
+
+function rest() {
+  const s = data.research;
+  if (s) {
+    $('families').innerHTML = rows(['Nhóm', 'Đã thử', 'Qua vòng 1', 'Qua vòng 2', 'ĐẠT'], s.families.map(f => `<tr><td><b>${esc(f.name)}</b></td><td data-l="Đã thử">${num(f.tried)}</td><td data-l="Qua vòng 1">${num(f.discovery)}</td><td data-l="Qua vòng 2">${num(f.confirm)}</td><td data-l="ĐẠT">${num(f.passed)}</td></tr>`).join(''));
+    $('recent').innerHTML = rows(['Phương pháp', 'Mã', 'Số lệnh', 'Lãi mỗi lệnh', 'Kết quả'], s.recent.map(t => `<tr><td><b>${esc(t.name)}</b><br><small class="soft">${esc(t.family)}, khung ${esc(t.tf)}</small></td><td data-l="Mã">${few(t.symbols, 2)}</td><td data-l="Số lệnh">${num(t.trades)}</td><td data-l="Lãi mỗi lệnh" class="${t.expectancy == null ? '' : tone(t.expectancy)}">${r(t.expectancy)}</td><td data-l="Kết quả">${t.passed ? 'Qua vòng 1' : 'Loại'}</td></tr>`).join(''));
+  }
+  $('ideas').innerHTML = data.ideas.length ? data.ideas.slice(0, 8).map(i => `<li><b>${esc(i.name)}</b> <span class="soft small">${i.accepted ? 'đã đưa vào thử' : 'bị từ chối: ' + esc(i.reason)}</span><br>${esc(i.why)}</li>`).join('') : '<li class="soft">Chưa có ý tưởng nào.</li>';
+  const errors = [...(data.status.errors || []), ...(data.live?.errors || [])].sort((a, b) => b.at - a.at).slice(0, 8);
+  $('errors').innerHTML = errors.length ? errors.map(e => `<li><small class="soft">${when(e.at)}</small><br><span style="overflow-wrap:anywhere">${esc(e.text)}</span></li>`).join('') : '<li class="soft">Không có sự cố.</li>';
+}
+
+function charts() {
+  dots();
+  const m = data?.research?.methods, x = m?.find(q => q.id === chosen) || m?.[0];
+  if (x && $('curve')) { curve(x); candles(x); }
+}
+
+function draw() {
+  head();
+  const key = JSON.stringify([data.research?.made, data.live?.bar, data.live_lost, data.live?.demo, data.status.errors, data.ideas.length]);
+  if (key === drawn) return;
+  drawn = key;
+  if (data.research) { dots(); funnel(); table(); }
+  live(); rest();
+}
+
+document.addEventListener('click', e => {
+  const p = e.target.closest('.pick'), t = e.target.closest('#tabs button');
+  if (p) { chosen = p.dataset.id; example = 0; table(); $('detail').scrollIntoView({block: 'start'}); }
+  if (t) { example = +t.dataset.i; const m = data.research.methods; candles(m.find(q => q.id === chosen) || m[0]); }
+});
+
+async function load() {
+  try {
+    const a = await fetch('data.json', {cache: 'no-store'});
+    if (!a.ok) throw new Error(a.status);
+    data = await a.json();
+    draw();
+  } catch (e) {
+    console.warn(e);
+    $('state').className = 'state off';
+    $('state').textContent = 'Mất tín hiệu: không đọc được dữ liệu';
+  }
+  if (!data?.public) setTimeout(load, POLL);
+}
+const resize = new ResizeObserver(charts);
+resize.observe($('dots'));
+load();
+}
+</script>
+</body>
+</html>

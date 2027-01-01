@@ -38,7 +38,9 @@ def _clean(x):
 
 def _plan(trades, seed, start, end):
     program, risk, full, half = best_plan(trades, seed, start, end)
-    return _clean({"program": program, "risk": risk, "full": full._asdict(), "half": half._asdict()})
+    everywhere = {k: challenge(trades, p, risk, seed, start, end)._asdict() for k, p in PROGRAMS.items()}
+    return _clean({"program": program, "risk": risk, "full": full._asdict(), "half": half._asdict(),
+                   "programs": everywhere})
 
 
 def seed_of(id_):

@@ -17,7 +17,7 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["propfinder*"]
 [tool.setuptools.package-data]
-"propfinder.web" = ["*.html", "*.js"]
+"propfinder.web" = ["*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
