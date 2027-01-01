@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .costs import COIN_SPREAD, Costs, for_symbol
+from .data.pull import complete
 from .data.quality import dense_start, drop_phantom_closes, usable
 from .data.store import Store
 from .footprint import FOOTPRINT
@@ -87,13 +88,17 @@ class StoreMarket(Market):
 
     def __init__(self, root="data/market", now=None, keep=9, first=FIRST):
         super().__init__(keep)
-        self.root, self.first = Path(root), first
+        self.root, self.first, self._complete = Path(root), first, set()
         self.now = now or int(time.time()) // 86400 * 86400  # one research day; the loop moves it on at midnight
         self.store, self.footprints = Store(self.root), Store(self.root, FOOTPRINT)
 
     def available(self, symbol, aggressor=False):
-        source = "binance" if INSTRUMENTS[symbol].binance else "mt5"
-        return symbol in self.store.symbols(source) and (not aggressor or symbol in self.footprints.symbols("binance"))
+        """A coin counts only when all its months are here, or a result would depend on how far the download had got."""
+        if INSTRUMENTS[symbol].binance:
+            if symbol not in self._complete and complete(self.root, symbol):
+                self._complete.add(symbol)
+            return symbol in self._complete
+        return not aggressor and symbol in self.store.symbols("mt5")
 
     def _load(self, symbol):
         inst = INSTRUMENTS[symbol]

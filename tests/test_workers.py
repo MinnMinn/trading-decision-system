@@ -16,6 +16,11 @@ def work(job):
         os._exit(3)
     if kind == "always dies":
         os._exit(3)
+    if kind == "raises in one process":  # its memory went bad: this process fails at everything from now on
+        if not flag.exists():
+            flag.write_text(str(os.getpid()))
+        if flag.read_text() == str(os.getpid()):
+            raise ValueError("impossible")
     if kind == "raises":
         raise ValueError("bad job")
     time.sleep(0.01)
@@ -30,6 +35,13 @@ def test_pms_15_isolation_a_dead_worker_loses_no_job(tmp_path):
         got.setdefault(job[0], []).append(value if error is None else type(error).__name__)
     assert got == {"fine": ["FINE"] * 12, "dies once": ["DIES ONCE"], "raises": ["ValueError"],
                    "always dies": ["WorkerDied"]}
+
+
+def test_a_process_gone_bad_does_not_spoil_its_later_jobs(tmp_path):
+    """Seen here: after one bad bit in memory, twenty jobs in a row failed on a line that cannot fail."""
+    job = ("raises in one process", str(tmp_path / "pid"))
+    supply = iter([job] * 4)
+    assert [error for _, _, error in stream(work, lambda: next(supply, None), 1)] == [None] * 4
 
 
 def _report_and_wait(folder):

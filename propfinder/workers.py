@@ -7,6 +7,7 @@ from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 
 MAX_DEATHS = 3
+JOBS_PER_PROCESS = 200  # then a fresh one takes over, with fresh memory
 
 
 class WorkerDied(RuntimeError):
@@ -36,9 +37,10 @@ def _start_worker(initializer):
 def stream(work, next_job, count, initializer=None, idle=None):
     """Yield (job, value, error) as jobs finish. `next_job()` returns None when there is nothing to do; the stream ends
     once nothing is left running either, unless `idle()` says to keep asking. A dead process takes all its siblings'
-    jobs down with it, so those are run again, one at a time, which shows which job is the killer."""
+    jobs down with it, so those are run again, one at a time, which shows which job is the killer. A job that raises
+    gets a second chance in a new process, because the memory of the old one may have gone bad."""
     context = mp.get_context("spawn")
-    suspects, deaths, pool, running = [], {}, None, {}
+    suspects, deaths, raised, pool, running = [], {}, set(), None, {}
     try:
         while True:
             alone = bool(suspects)
@@ -46,7 +48,8 @@ def stream(work, next_job, count, initializer=None, idle=None):
                 job = suspects.pop(0) if suspects else None if alone else next_job()
                 if job is None:
                     break
-                pool = pool or ProcessPoolExecutor(count, context, _start_worker, (initializer,))
+                pool = pool or ProcessPoolExecutor(count, context, _start_worker, (initializer,),
+                                                   max_tasks_per_child=JOBS_PER_PROCESS)
                 try:
                     running[pool.submit(work, job)] = job
                 except BrokenProcessPool:  # it broke since the last look; what else was running is found below
@@ -65,7 +68,15 @@ def stream(work, next_job, count, initializer=None, idle=None):
             dead = [f for f in done if isinstance(f.exception(), BrokenProcessPool)]
             for f in set(done) - set(dead):
                 job = running.pop(f)
+                if f.exception() and repr(job) not in raised:
+                    raised.add(repr(job))
+                    suspects.append(job)
+                    continue
+                raised.discard(repr(job))
                 yield job, None if f.exception() else f.result(), f.exception()
+            if suspects and not dead and not running and pool:
+                pool.shutdown(wait=False, cancel_futures=True)
+                pool = None
             if dead:
                 lost = list(running.values())
                 running.clear()

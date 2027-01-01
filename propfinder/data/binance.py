@@ -15,7 +15,7 @@ KLINE_COLUMNS = ["open_time", "open", "high", "low", "close", "volume", "close_t
                  "taker_buy_volume", "taker_buy_quote_volume", "ignore"]
 AGG_COLUMNS = ["agg_trade_id", "price", "quantity", "first_trade_id", "last_trade_id", "transact_time",
                "is_buyer_maker"]
-MAX_ZIP = 1_500_000_000
+MAX_ZIP = 2_500_000_000
 MAX_CSV = 12_000_000_000
 
 

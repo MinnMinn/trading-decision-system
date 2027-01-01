@@ -36,6 +36,12 @@ def _marker(root, kind, symbol, period):
     return root / "pulled" / kind / f"{symbol}-{period}"
 
 
+def complete(root, symbol):
+    """Whether every month of a coin has been fetched, or is known not to exist."""
+    return all(_marker(Path(root), kind, symbol, p).exists()
+               for kind in ("klines", "footprints") for p in _periods() if len(p) == 7)
+
+
 def _mark(path, rows):
     """Remember a finished period. An empty recent one may simply not be published yet, so it is asked again."""
     recent = (dt.datetime.now(dt.UTC) - dt.timedelta(days=75)).strftime("%Y-%m")

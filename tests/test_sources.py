@@ -92,3 +92,24 @@ def test_sec_8_oversized_download_is_rejected():
         fetch("https://example.invalid/x", 10, opener=lambda req, timeout: Reply(b"x" * 11))
     with pytest.raises(BadData, match="https"):
         fetch("file:///c:/x", 10)
+
+
+def test_a_coin_is_tested_only_once_its_history_is_complete(tmp_path):
+    import pandas as pd
+
+    from propfinder.data import pull
+    from propfinder.data.store import COLUMNS, Store
+    from propfinder.footprint import FOOTPRINT
+    from propfinder.market import StoreMarket
+    bar = pd.DataFrame({c: [1.0] for c in COLUMNS} | {"ts": [1_600_000_200]})
+    Store(tmp_path).write("binance", "XRPUSD", "5m", bar)
+    fp = pd.DataFrame({c: [1.0] for c in FOOTPRINT} | {"ts": [1_600_000_200]})
+    Store(tmp_path, FOOTPRINT).write("binance", "XRPUSD", "5m", fp)
+    months = [p for p in pull._periods() if len(p) == 7]
+    for kind in ("klines", "footprints"):
+        assert not StoreMarket(tmp_path).available("XRPUSD")
+        for p in months:
+            path = pull._marker(tmp_path, kind, "XRPUSD", p)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+    assert StoreMarket(tmp_path).available("XRPUSD") and StoreMarket(tmp_path).available("XRPUSD", True)

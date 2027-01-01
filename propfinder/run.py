@@ -16,6 +16,7 @@ DATA = Path("data/market")
 DAY = 86400
 WORKERS = 2  # leaves memory and processors for the owner's other programs
 PULL_HOUR = 6  # UTC; by then the exchange has published the day before
+SESSION = 6 * 3600  # then the supervisor starts a new process, because this machine's memory is not reliable
 WARM_UP = 400 * DAY  # history a live method may look back on
 LOG_SIZE = 5_000_000
 log = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ def search(state):
                                ("Danh sách theo dõi", 60, lambda: write_json(state / "follow.json", follow_list(loop.pipe))),
                                ("Ý tưởng", 5, lambda: ideas.tick(time.time())), ("Trang", 2, snapshot)):
         loop.chores[name] = [every, chore, 0.0]
-    loop.run()
+    loop.run(SESSION)
 
 
 def executor(state):
