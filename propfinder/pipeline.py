@@ -13,7 +13,7 @@ from .funds import PROGRAMS, challenge
 from .lessons import Memory, review
 from .methods import library
 from .methods.library import GRAMMAR
-from .stats import metrics, years
+from .stats import edge_p, metrics, years
 from .workers import attempt
 
 MIN_DISCOVERY, MIN_CONFIRM = 150, 40
@@ -141,6 +141,7 @@ class Pipeline:
         self.confirmed = {r["data"]["id"] for r in ledger.of_kind("confirm") if r["data"]["passed"]}
         for r in ledger.of_kind("trial"):
             self._note(r["data"])
+        self._judge_again()
         for r in ledger.of_kind("confirm"):
             self.looked(r["data"]["id"])
 
@@ -156,6 +157,15 @@ class Pipeline:
             c["passes"][data["id"]] = m["p"]
         if m.get("trades", 0) >= 100 and m["p"] <= PROMISING_P:
             c["near"] = sorted([*c["near"], (m["p"], data["id"], data["spec"], data.get("review"))], key=lambda x: x[:2])[:5]
+
+    def _judge_again(self):
+        """Passes recorded under an earlier, easier rule compete by the rule of today. The ledger keeps what it says."""
+        for c in self.clusters.values():
+            for id_ in list(c["passes"]):
+                if (self.folder / f"{id_}.discovery.json").exists():
+                    c["passes"][id_] = edge_p(self.trades(id_, "discovery"))
+                if c["passes"][id_] > DISCOVERY_P:
+                    del c["passes"][id_]
 
     def looked(self, id_):
         if id_ in self.specs:

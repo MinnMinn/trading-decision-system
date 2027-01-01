@@ -18,8 +18,33 @@ def daily(trades):
     return total[keep]
 
 
+def t_tail(t, df):
+    """Chance of a value above `t` in Student's distribution: a regularised incomplete beta, by continued fraction."""
+    if t == 0:
+        return 0.5
+    a, b, x = df / 2, 0.5, df / (df + t * t)
+    swap = x >= (a + 1) / (a + b + 2)  # the fraction converges quickly on one side only
+    if swap:
+        a, b, x = b, a, t * t / (df + t * t)
+    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log1p(-x)) / a
+    c, d = 1.0, 1 / (1 - (a + b) * x / (a + 1))
+    value = d
+    for m in range(1, 1000):
+        for k in (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+                  -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))):
+            d, c = 1 / (1 + k * d), 1 + k / c
+            value *= c * d
+        if abs(c * d - 1) < 1e-14:
+            break
+    both = 1 - front * value if swap else front * value
+    return both / 2 if t > 0 else 1 - both / 2
+
+
 def edge_p(trades):
-    """One-sided probability of an average this high by luck. Trades of one day count as one observation."""
+    """One-sided probability of an average this high by luck. Trades of one day count as one observation.
+
+    Two things make luck look better than it is, and both are paid for: few days (Student's distribution) and many
+    small wins with a rare big loss (Hall's correction for skewness, applied only when it lowers the result)."""
     day = to_server(trades.entry_ts.to_numpy()) // 86400
     _, group = np.unique(day, return_inverse=True)
     n = group.max() + 1 if len(group) else 0
@@ -29,7 +54,11 @@ def edge_p(trades):
     se = math.sqrt((centred**2).sum() * n / (n - 1)) / len(trades)
     if se == 0:
         return 1.0
-    return 0.5 * math.erfc(trades.r.mean() / se / math.sqrt(2))
+    n = int(n)
+    skew = min(0.0, (centred**3).mean() / (centred**2).mean() ** 1.5 * ((n - 1) / n) ** 1.5)
+    u = trades.r.mean() / se / math.sqrt(n)
+    u += skew * u * u / 3 + skew * skew * u**3 / 27 + skew / (6 * n)
+    return float(t_tail(u * math.sqrt(n), n - 1))
 
 
 def _interval(trades, seed):

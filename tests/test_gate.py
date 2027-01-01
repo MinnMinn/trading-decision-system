@@ -1,10 +1,12 @@
+from math import comb
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from propfinder.funds import Chance
 from propfinder.gate import ALPHA_SEALED, MIN_SPAN_DAYS, MIN_TRADES, confirm_alpha, sealed_alpha, verdict
-from propfinder.stats import edge_p, metrics
+from propfinder.stats import edge_p, metrics, t_tail
 
 T0 = 1_704_412_800
 
@@ -40,6 +42,26 @@ def test_edge_p_is_uniform_enough_without_an_edge():
     p = np.array([edge_p(sample(0.0, seed=s)) for s in range(600)])
     assert 0.02 <= (p < 0.05).mean() <= 0.08
     assert edge_p(sample(0.5)) < 1e-4
+
+
+@pytest.mark.parametrize("t, df, p", [  # printed tables of Student's distribution
+    (2.262157, 9, 0.025), (3.249836, 9, 0.005), (4.296806, 9, 0.001), (2.462021, 29, 0.01), (1.644854, 10**7, 0.05),
+    (0.0, 5, 0.5), (1.0, 1, 0.25), (-2.262157, 9, 0.975)])
+def test_t_tail_matches_the_printed_tables(t, df, p):
+    assert t_tail(t, df) == pytest.approx(p, rel=1e-4)
+
+
+@pytest.mark.parametrize("rr", [0.2, 0.5, 1.0, 4.0])
+@pytest.mark.parametrize("days", [20, 60, 150])
+def test_pms_43_edge_p_is_honest_about_few_days_and_small_targets(rr, days):
+    """A fair game, one trade a day, every possible number of wins with its exact probability: luck may not pass
+    more often than allowed. Many small wins and a rare big loss look better than they are."""
+    win, allowed, real = 1 / (1 + rr), 0.0076, 0.0
+    t = pd.DataFrame({"entry_ts": T0 + 86400 * np.arange(days)})
+    for k in range(1, days):
+        if edge_p(t.assign(r=np.where(np.arange(days) < k, rr, -1.0))) <= allowed:
+            real += comb(days, k) * win**k * (1 - win) ** (days - k)
+    assert real <= 1.15 * allowed
 
 
 def test_pms_12_pass_gate_bar_rises_with_every_trial():
