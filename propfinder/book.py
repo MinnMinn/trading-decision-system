@@ -10,6 +10,7 @@ from .funds import PROGRAMS, challenge
 RISKS = (0.0025, 0.005, 0.0075, 0.01)
 MAX_MEMBERS = 8
 MAX_CORRELATION = 0.3
+SHARED_DAYS = 60  # fewer days with trades in common time say nothing about likeness
 
 
 def best_plan(trades, seed, first=None, last=None):
@@ -35,7 +36,7 @@ def correlation(a, b):
     if not len(a) or not len(b):
         return 0.0
     daily = pd.DataFrame({"a": _by_day(a), "b": _by_day(b)}).fillna(0)
-    return float(daily.corr().fillna(0).loc["a", "b"])
+    return float(daily.corr().fillna(0).loc["a", "b"]) if len(daily) >= SHARED_DAYS else 0.0
 
 
 def score(trades):

@@ -72,7 +72,7 @@ def layer_trades(spec, market, layer):
         t = library.trades(spec, series.bars, series.costs, ctx=ctx, start=start)
         parts.append(t[t.reason != "end"].assign(symbol=symbol))
     if not parts:
-        return pd.DataFrame(columns=["entry_ts", "exit_ts", "r", "mae", "symbol"]), start, end
+        return pd.DataFrame(columns=["entry_ts", "exit_ts", "side", "r", "mae", "symbol"]), start, end
     return pd.concat(parts).sort_values(["entry_ts", "symbol"], ignore_index=True), start, end
 
 
@@ -345,7 +345,9 @@ class Pipeline:
             if r["data"]["id"] not in done:
                 id_ = r["data"]["id"]
                 self.judge(id_, r["data"]["members"], self.plan(id_), r["data"]["alpha"])
-        for id_ in sorted(self.confirmed - set(self.waiting())):
+        # Every opening makes the next one harder, so the best on confirmation data goes first.
+        luck = {r["data"]["id"]: r["data"]["metrics"]["p"] for r in self.ledger.of_kind("confirm")}
+        for id_ in sorted(self.confirmed - set(self.waiting()), key=lambda i: (luck[i], i)):
             if not self.ledger.opened(id_):
                 self._maybe_open(id_, [id_], self.plan(id_))
         asked = {r["data"]["id"]: r["data"] for r in self.ledger.of_kind("waiting")}

@@ -165,6 +165,7 @@ def test_copies_are_recognised_when_their_histories_only_overlap_partly():
     pattern = [1.0, -1.0, 2.0, -0.5, -1.0]
     assert correlation(days(0, 400, pattern), days(300, 400, pattern)) == pytest.approx(1.0)
     assert correlation(days(0, 100, pattern), days(300, 100, pattern)) == 0.0
+    assert correlation(days(0, 302, pattern), days(300, 400, pattern)) == 0.0  # two days say nothing
 
 
 def test_the_same_setup_is_never_counted_twice(patient):
@@ -206,7 +207,19 @@ def test_a_crashed_opening_and_an_old_waiting_record_are_finished(tmp_path, monk
         m.setattr(pipe, "_maybe_open", lambda *a: None)
         pipe.run(other)
     id_ = GRAMMAR.method_id(other)
-    if id_ in pipe.confirmed:
-        pipe.ledger.add("waiting", {"id": id_, "members": [id_], "since": 0})  # as written before this goal existed
-        pipe.retry_waiting()
-        assert pipe.ledger.opening(id_)["alpha"] is not None and "steady_alpha" not in pipe.ledger.opening(id_)
+    assert id_ in pipe.confirmed
+    pipe.ledger.add("waiting", {"id": id_, "members": [id_], "since": 0})  # as written before this goal existed
+    pipe.retry_waiting()
+    assert pipe.ledger.opening(id_)["alpha"] is not None and "steady_alpha" not in pipe.ledger.opening(id_)
+
+
+def test_after_a_restart_the_best_confirmed_setups_are_judged_first(patient):
+    ids = [record(patient, GRAMMAR.normal(spec() | {"universe": [s]}), 0.01, 0.1)
+           for s in ("EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY", "USDCHF")]
+    for k, i in enumerate(ids):
+        patient.ledger.add("confirm", {"id": i, "passed": True, "metrics": {"p": 0.006 - k / 1000}, "plan": {}})
+        patient.confirmed.add(i)
+    asked = []
+    patient._maybe_open = lambda i, *rest: asked.append(i)
+    patient.retry_waiting()
+    assert asked == ids[::-1]

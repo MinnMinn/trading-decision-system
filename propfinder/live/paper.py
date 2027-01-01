@@ -91,11 +91,15 @@ class Paper:
                     if len(bars) < 300:
                         continue
                     fp = None if s.footprint is None else s.footprint.iloc[first:].reset_index(drop=True)
-                    pair = partner(symbol, lambda other: self.market.series(other, end - 299).bars)  # noqa: B023
+                    pair = partner(symbol, lambda other: self._since(other, entry["start"], end))  # noqa: B023
                     t = library.trades(spec, bars, s.costs, fp, start=entry["start"], pair=pair)
                     parts.append(t.assign(symbol=symbol, method=GRAMMAR.method_id(spec)))
             self._trades[id_] = (pd.concat(parts).sort_values(["entry_ts", "symbol"], ignore_index=True) if parts
                                  else pd.DataFrame(columns=["entry_ts", "exit_ts", "r", "reason", "symbol"]))
+
+    def _since(self, symbol, start, end):
+        bars = self.market.series(symbol, end - 299).bars
+        return bars.iloc[int(np.searchsorted(bars.ts.to_numpy(), start - WARM_UP)):].reset_index(drop=True)
 
     def closed(self, id_):
         t = self._trades.get(id_)

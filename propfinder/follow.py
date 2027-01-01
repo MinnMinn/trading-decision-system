@@ -1,6 +1,7 @@
 """Decides what is watched on new prices, and writes down what each method promises before it starts."""
 from .instruments import EXECUTABLE
 from .live.decay import expectation
+from .methods.library import GRAMMAR
 from .methods.orderflow import INSIDE_BARS
 from .pipeline import seed_of
 
@@ -22,7 +23,7 @@ def follow_list(pipe):
                        "expected": expectation(pipe.trades(id_, "confirmation"), seed_of(id_))}
             ledger.add("follow", promise)
             written[id_] = promise
-        tradable = all(s in EXECUTABLE for spec in specs for s in spec["universe"])
+        tradable = all(s in EXECUTABLE for spec in specs for s in GRAMMAR.symbols(spec))
         late = any(spec["setup"]["block"] in INSIDE_BARS for spec in specs)
         label = labels.get(id_, "Ứng viên")
         if id_ in steady and label != "ĐẠT":

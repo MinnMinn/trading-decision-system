@@ -61,3 +61,9 @@ def test_live_signals_equal_the_backtest_and_wait_for_the_partner():
     full = world._series["GBPUSD"]
     world._series["GBPUSD"] = full._replace(bars=full.bars[full.bars.ts != ts[at]].reset_index(drop=True))
     assert signals_now(world, s, now) == []
+
+
+def test_a_method_without_enough_prices_is_a_trial_with_no_trades():
+    world = World(3, days=(1, 1, 1))
+    data, t = discover(spec(), world)
+    assert data["metrics"]["trades"] == 0 and not data["passed"] and len(t) == 0
