@@ -192,6 +192,6 @@ Files: propfinder/__main__.py, propfinder/web/publish.py
 ## T24: Lệnh thử trên FTMO-Demo
 Blocked by: T20
 Covers: PMS-25
-- [ ] Một lệnh có stop được đặt rồi đóng trên FTMO-Demo
+- [x] Một lệnh có stop được đặt rồi đóng trên FTMO-Demo
 Test: python -m propfinder demo-check
 Files: propfinder/live/democheck.py
