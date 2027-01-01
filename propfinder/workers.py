@@ -1,5 +1,7 @@
 """Runs jobs in separate processes and outlives any of them."""
 import multiprocessing as mp
+import os
+import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
@@ -21,6 +23,16 @@ def attempt(f, tries=3):
                 raise
 
 
+def _start_worker(initializer):
+    """Tie the worker's life to its parent, which may be killed without a chance to tell anyone."""
+    def leave():
+        mp.parent_process().join()
+        os._exit(1)
+    threading.Thread(target=leave, daemon=True).start()
+    if initializer:
+        initializer()
+
+
 def stream(work, next_job, count, initializer=None, idle=None):
     """Yield (job, value, error) as jobs finish. `next_job()` returns None when there is nothing to do; the stream ends
     once nothing is left running either, unless `idle()` says to keep asking. A dead process takes all its siblings'
@@ -34,12 +46,20 @@ def stream(work, next_job, count, initializer=None, idle=None):
                 job = suspects.pop(0) if suspects else None if alone else next_job()
                 if job is None:
                     break
-                pool = pool or ProcessPoolExecutor(count, context, initializer)
-                running[pool.submit(work, job)] = job
-            if not running:
+                pool = pool or ProcessPoolExecutor(count, context, _start_worker, (initializer,))
+                try:
+                    running[pool.submit(work, job)] = job
+                except BrokenProcessPool:  # it broke since the last look; what else was running is found below
+                    suspects.insert(0, job)
+                    if not running:
+                        pool = None
+                    break
+            if not running and not suspects:
                 if idle is None or not idle():
                     return
                 time.sleep(0.5)
+                continue
+            if not running:
                 continue
             done, _ = wait(running, timeout=5, return_when=FIRST_COMPLETED)
             dead = [f for f in done if isinstance(f.exception(), BrokenProcessPool)]
