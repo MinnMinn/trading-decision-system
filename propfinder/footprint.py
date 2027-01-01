@@ -18,7 +18,7 @@ class NoAggressor(ValueError):
     """The source does not say who the aggressor was."""
 
 
-@njit(cache=True)
+@njit
 def _reduce(ts, price, qty, buy, start, step, level):
     rows = np.zeros((len(start) - 1, 11))
     for b in range(len(start) - 1):

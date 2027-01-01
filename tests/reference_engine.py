@@ -28,7 +28,7 @@ def trades(bars, orders, cost, intraday, max_hold, breakeven, trail, step=300):
         if not o:
             i += 1
             continue
-        filled = _enter(bars, i, o, cost, intraday, step)
+        filled = _enter(bars, i, o, cost, intraday, step, orders)
         if filled is None:
             i += 1
             continue
@@ -49,7 +49,7 @@ def trades(bars, orders, cost, intraday, max_hold, breakeven, trail, step=300):
     return found
 
 
-def _enter(bars, i, o, cost, intraday, step):
+def _enter(bars, i, o, cost, intraday, step, orders):
     up = o["side"] > 0
     if o["limit"] is None:
         j = i + 1
@@ -61,6 +61,8 @@ def _enter(bars, i, o, cost, intraday, step):
         return j, b["open"] + b["spread"] + slip if up else b["open"] - slip
     for j in range(i + 1, min(i + 1 + o["valid"], len(bars))):
         b = bars[j]
+        if any(k in orders for k in range(i + 1, j)):
+            return None  # cancelled when a newer order was given
         if intraday and server_clock(b["ts"])[2] >= 23 * 60 + 45:
             return None
         if up and b["low"] + b["spread"] < o["limit"]:

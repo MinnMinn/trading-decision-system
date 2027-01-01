@@ -73,7 +73,7 @@ def rank(x, n):
     return pd.Series(x).rolling(n).rank(pct=True).to_numpy()
 
 
-@njit(cache=True)
+@njit
 def ema(x, n):
     out, a = np.empty(len(x)), 2.0 / (n + 1)
     acc = x[0] if len(x) else 0.0
@@ -83,7 +83,7 @@ def ema(x, n):
     return out
 
 
-@njit(cache=True)
+@njit
 def since(mask):
     """Bars since the mask was last true; a large number when it never was."""
     out, last = np.empty(len(mask), np.int64), -10**6
@@ -94,7 +94,7 @@ def since(mask):
     return out
 
 
-@njit(cache=True)
+@njit
 def held(mask, x):
     """x at the last bar where the mask was true."""
     out, value = np.empty(len(x)), np.nan
@@ -200,7 +200,7 @@ class Context:
         return op.reduceat(x[: self.last[-1] + 1], first)
 
 
-@njit(cache=True)
+@njit
 def _window_range(day, inside, h, lo):
     n = len(day)
     hi, low = np.full(n, np.nan), np.full(n, np.nan)

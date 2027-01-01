@@ -68,7 +68,7 @@ class Days(NamedTuple):
 _E = 1e-9
 
 
-@njit(cache=True)
+@njit
 def _play(start, trade, opening, r, mae, sequence, risk, brake, max_open, targets, daily, total, trailing, pause,
           min_days, profit_days, best_day):
     """(1 pass, -1 fail, 0 still open; days used)."""
@@ -137,7 +137,7 @@ def _play(start, trade, opening, r, mae, sequence, risk, brake, max_open, target
     return 0, used
 
 
-@njit(cache=True)
+@njit
 def _many(seed, sims, block, length, count, start, trade, opening, r, mae, risk, brake, max_open, targets, daily,
           total, trailing, pause, min_days, profit_days, best_day):
     np.random.seed(seed)

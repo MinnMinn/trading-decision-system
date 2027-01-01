@@ -1,0 +1,283 @@
+"""Discovery, confirmation, sealed: one method at a time, every step written to the ledger before the next begins."""
+import math
+import subprocess
+from functools import lru_cache
+from pathlib import Path
+from typing import NamedTuple
+
+import pandas as pd
+
+from . import gate
+from .book import assemble, best_plan, book_id, merge
+from .funds import PROGRAMS, challenge
+from .methods import library
+from .methods.library import GRAMMAR
+from .stats import metrics
+
+MIN_DISCOVERY, MIN_CONFIRM = 150, 40
+DISCOVERY_P = 0.02
+BOOK_STEP = 0.05  # a new book is opened only if it promises clearly more than every book opened before
+
+
+@lru_cache
+def code_version():
+    got = subprocess.run(["git", "describe", "--always", "--dirty"], capture_output=True, text=True,
+                         cwd=Path(__file__).parent, check=False)
+    return got.stdout.strip() or "unknown"
+
+
+def _clean(x):
+    """JSON has no NaN."""
+    if isinstance(x, dict):
+        return {k: _clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_clean(v) for v in x]
+    return None if isinstance(x, float) and not math.isfinite(x) else x
+
+
+def _plan(trades, seed, start, end):
+    program, risk, full, half = best_plan(trades, seed, start, end)
+    return _clean({"program": program, "risk": risk, "full": full._asdict(), "half": half._asdict()})
+
+
+def seed_of(id_):
+    return int(id_.removeprefix("book-")[:8], 16)
+
+
+def layer_trades(spec, market, layer):
+    """(trades of every symbol, start, end) in one layer. Reads no price at or after the layer's end."""
+    parts, start, end = [], 0, 0
+    for symbol in spec["universe"]:
+        start, end = getattr(market.split(symbol), layer)
+        end = end or market.now
+        series, ctx = market.context(symbol, spec["tf"], end)
+        if len(ctx) < 300:
+            continue
+        t = library.trades(spec, series.bars, series.costs, ctx=ctx, start=start)
+        parts.append(t[t.reason != "end"].assign(symbol=symbol))
+    if not parts:
+        return pd.DataFrame(columns=["entry_ts", "exit_ts", "r", "mae", "symbol"]), start, end
+    return pd.concat(parts).sort_values(["entry_ts", "symbol"], ignore_index=True), start, end
+
+
+def discover(spec, market):
+    """The discovery result as it will be recorded, and its trades."""
+    id_ = GRAMMAR.method_id(spec)
+    t, _, end = layer_trades(spec, market, "discovery")
+    m = metrics(t, seed_of(id_))
+    half = len(t) // 2
+    steady = half > 0 and t.r.iloc[:half].mean() > 0 and t.r.iloc[half:].mean() > 0
+    good = m["trades"] >= MIN_DISCOVERY and m["p"] <= DISCOVERY_P and steady
+    return {"id": id_, "family": GRAMMAR.family(spec), "spec": spec, "metrics": _clean(m), "passed": bool(good),
+            "data_hash": {s: market.data_hash(s, end) for s in spec["universe"]}, "end": end,
+            "costs": {s: list(map(float, market.series(s, end).costs)) for s in spec["universe"]},
+            "seed": seed_of(id_), "code": code_version()}, t
+
+
+class Unstable(RuntimeError):
+    """Repeated calculations would not agree."""
+
+
+def attempt(f, tries=3):
+    """The machine this runs on miscalculates now and then; a real defect fails every time."""
+    for left in range(tries - 1, -1, -1):
+        try:
+            return f()
+        except Exception:
+            if not left:
+                raise
+
+
+def agreed(f, market, same=lambda x: x, first=None):
+    """A value that two calculations, each starting from the files, produced identically."""
+    seen = [] if first is None else [first]
+    for _ in range(6):
+        market.forget()
+        value = attempt(f)
+        if any(same(value) == same(old) for old in seen):
+            return value
+        seen.append(value)
+    raise Unstable("six calculations gave six answers")
+
+
+def discover_checked(spec, market):
+    """`discover`, where a pass has to be confirmed by a second calculation. Safe to run in a worker."""
+    got = attempt(lambda: discover(spec, market))
+    return agreed(lambda: discover(spec, market), market, lambda x: x[0], got) if got[0]["passed"] else got
+
+
+class Replay(NamedTuple):
+    equal: bool
+    reason: str
+    metrics: dict | None
+
+
+def replay(record, market):
+    """Recompute a recorded trial and compare every number."""
+    old = record["data"]
+    if {s: market.data_hash(s, old["end"]) for s in old["spec"]["universe"]} != old["data_hash"]:
+        return Replay(False, "dữ liệu giá hoặc chi phí đã khác lúc ghi", None)
+    new = discover(old["spec"], market)[0]["metrics"]
+    return Replay(new == old["metrics"], "" if new == old["metrics"] else "code cho con số khác", new)
+
+
+class Pipeline:
+    """Owns the ledger. `discover` may run elsewhere; everything that decides runs here."""
+
+    def __init__(self, market, ledger, folder):
+        self.market, self.ledger, self.folder = market, ledger, Path(folder) / "trades"
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.known = {r["data"]["id"] for r in ledger.of_kind("trial")}
+        self.specs = {r["data"]["id"]: r["data"]["spec"] for r in ledger.of_kind("trial") if r["data"].get("passed")}
+        self.confirmed = {r["data"]["id"] for r in ledger.of_kind("confirm") if r["data"]["passed"]}
+
+    def run(self, spec):
+        """All the way for one method. A method already tried is not tried again."""
+        if GRAMMAR.method_id(spec) in self.known:
+            return
+        try:
+            got = discover_checked(spec, self.market)
+        except Exception as e:  # recorded as a failed attempt; the search goes on
+            self.failed(spec, e)
+            return
+        self.take(*got)
+
+    def take(self, result, trades):
+        """Record a discovery result, then confirm it if it earned that."""
+        id_ = result["id"]
+        if id_ in self.known:
+            return
+        self.ledger.add("trial", result)
+        self.known.add(id_)
+        if result["passed"]:
+            self.specs[id_] = result["spec"]
+            self._save(id_, "discovery", trades)
+            self.confirm(id_)
+
+    def failed(self, spec, error):
+        """An attempt that crashed still counts as an attempt."""
+        id_ = GRAMMAR.method_id(spec)
+        self.ledger.add("trial", {"id": id_, "family": GRAMMAR.family(spec), "spec": spec, "passed": False,
+                                  "error": f"{type(error).__name__}: {error}"[:300]})
+        self.known.add(id_)
+
+    def unfinished(self):
+        """Methods whose discovery passed just before a crash, so their confirmation never ran."""
+        done = {r["data"]["id"] for r in self.ledger.of_kind("confirm")}
+        return [i for i in self.specs if i not in done]
+
+    def confirm(self, id_):
+        alpha = gate.confirm_alpha(self.ledger.trials)
+
+        def work():
+            t, start, end = layer_trades(self.specs[id_], self.market, "confirmation")
+            m = metrics(t, seed_of(id_))
+            good = m["trades"] >= MIN_CONFIRM and m["p"] <= alpha
+            data = {"id": id_, "metrics": _clean(m), "alpha": alpha, "passed": bool(good)}
+            return data | ({"plan": _plan(t, seed_of(id_), start, end)} if good else {}), t
+
+        data, t = agreed(work, self.market, lambda x: x[0])
+        good = data["passed"]
+        self._save(id_, "confirmation", t)
+        self.ledger.add("confirm", data)
+        if good:
+            self.confirmed.add(id_)
+            self._maybe_open(id_, [id_], data["plan"])
+
+    def plan(self, id_):
+        for r in reversed(self.ledger.of_kind("confirm", "book")):
+            if r["data"]["id"] == id_:
+                return r["data"]["plan"]
+        raise KeyError(id_)
+
+    def members(self, id_):
+        """The single methods behind a method or a book."""
+        for r in self.ledger.of_kind("book"):
+            if r["data"]["id"] == id_:
+                return r["data"]["members"]
+        return [id_]
+
+    def _maybe_open(self, id_, members, plan):
+        """Spend a sealed opening only on something that already meets the bar on confirmation data."""
+        full, half = plan["full"], plan["half"]
+        promising = (full["passed"] >= gate.PASS_RATE and full["failed"] < gate.FAIL_RATE
+                     and half["passed"] >= gate.HALF_EDGE_RATE)
+        if promising and not self.ledger.opened(id_):
+            self.try_sealed(id_, members, plan)
+
+    def try_sealed(self, id_, members, plan):
+        """Judge on sealed data. Too little of it yet: wait, and look at nothing but the number of trades."""
+        parts = {i: layer_trades(self.specs[i], self.market, "sealed") for i in members}
+        t = merge({i: p[0] for i, p in parts.items()})
+        start, end = next(iter(parts.values()))[1:]
+        if len(t) < gate.MIN_TRADES or end - start < gate.MIN_SPAN_DAYS * 86400:
+            if id_ not in self.waiting():
+                self.ledger.add("waiting", {"id": id_, "members": members, "since": start})
+            return None
+        alpha = self.ledger.open_sealed(id_, members)
+        return self.judge(id_, members, plan, alpha)
+
+    def judge(self, id_, members, plan, alpha):
+        """The one look at sealed prices that an opening pays for."""
+        seed, risk, program = seed_of(id_), plan["risk"], PROGRAMS[plan["program"]]
+
+        def work():
+            parts = {i: layer_trades(self.specs[i], self.market, "sealed") for i in members}
+            t = merge({i: p[0] for i, p in parts.items()})
+            start, end = next(iter(parts.values()))[1:]
+            m = metrics(t, seed) | {"span_days": (end - start) / 86400}
+            full, half = (challenge(t, program, risk, seed, start, end, edge=e) for e in (1.0, 0.5))
+            v = gate.verdict(m, full, half, alpha)
+            everywhere = {k: challenge(t, p, risk, seed, start, end)._asdict() for k, p in PROGRAMS.items()}
+            return _clean({"id": id_, "members": members, "label": v.label, "reasons": list(v.reasons), "metrics": m,
+                           "alpha": alpha, "program": plan["program"], "risk": risk, "full": full._asdict(),
+                           "half": half._asdict(), "programs": everywhere}), t
+
+        data, t = agreed(work, self.market, lambda x: x[0])
+        self._save(id_, "sealed", t)
+        self.ledger.add("sealed_result", data)
+        return data["label"]
+
+    def waiting(self):
+        """Methods good enough to judge but still short of sealed data."""
+        return {r["data"]["id"]: r["data"]["members"] for r in self.ledger.of_kind("waiting")
+                if not self.ledger.opened(r["data"]["id"])}
+
+    def retry_waiting(self):
+        """Look again at methods that waited, and finish an opening that a crash interrupted."""
+        done = {r["data"]["id"] for r in self.ledger.of_kind("sealed_result")}
+        for r in self.ledger.of_kind("sealed_open"):
+            if r["data"]["id"] not in done:
+                id_ = r["data"]["id"]
+                self.judge(id_, r["data"]["members"], self.plan(id_), r["data"]["alpha"])
+        for id_, members in self.waiting().items():
+            self.try_sealed(id_, members, self.plan(id_))
+
+    def assemble_books(self):
+        """Build the best combination per group of symbols that share the same data layers."""
+        groups = {}
+        for i in sorted(self.confirmed):
+            groups.setdefault(self.market.split(self.specs[i]["universe"][0]), []).append(i)
+        for layers, ids in groups.items():
+            if len(ids) < 2:
+                continue
+            pool = {i: self.trades(i, "confirmation") for i in ids}
+            members = agreed(lambda pool=pool: assemble(pool), self.market)
+            id_ = book_id(members)
+            if len(members) < 2 or any(r["data"]["id"] == id_ for r in self.ledger.of_kind("book")):
+                continue
+            t = merge({i: pool[i] for i in members})
+            plan = agreed(lambda t=t, i=id_, c=layers.confirmation: _plan(t, seed_of(i), *c), self.market)
+            before = [r["data"]["plan"]["half"]["passed"] for r in self.ledger.of_kind("book")
+                      if self.ledger.opened(r["data"]["id"]) and r["data"]["group"] == repr(layers)]
+            self.ledger.add("book", {"id": id_, "members": members, "plan": plan, "group": repr(layers),
+                                     "metrics": _clean(metrics(t, seed_of(id_)))})
+            self._save(id_, "confirmation", t)
+            if not before or plan["half"]["passed"] >= max(before) + BOOK_STEP:
+                self._maybe_open(id_, members, plan)
+
+    def _save(self, id_, layer, trades):
+        trades.to_json(self.folder / f"{id_}.{layer}.json", orient="columns", double_precision=10)
+
+    def trades(self, id_, layer):
+        return pd.read_json(self.folder / f"{id_}.{layer}.json", orient="columns", convert_dates=False)

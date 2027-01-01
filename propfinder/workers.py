@@ -1,0 +1,50 @@
+"""Runs jobs in separate processes and outlives any of them."""
+import multiprocessing as mp
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures.process import BrokenProcessPool
+
+MAX_DEATHS = 3
+
+
+class WorkerDied(RuntimeError):
+    """The process running this job ended without an answer, repeatedly."""
+
+
+def stream(work, next_job, count, initializer=None, idle=None):
+    """Yield (job, value, error) as jobs finish. `next_job()` returns None when there is nothing to do; the stream ends
+    once nothing is left running either, unless `idle()` says to keep asking. A dead process takes all its siblings'
+    jobs down with it, so those are run again, one at a time, which shows which job is the killer."""
+    context = mp.get_context("spawn")
+    suspects, deaths, pool, running = [], {}, None, {}
+    try:
+        while True:
+            alone = bool(suspects)
+            while len(running) < (1 if alone else count):
+                job = suspects.pop(0) if suspects else None if alone else next_job()
+                if job is None:
+                    break
+                pool = pool or ProcessPoolExecutor(count, context, initializer)
+                running[pool.submit(work, job)] = job
+            if not running:
+                if idle is None or not idle():
+                    return
+                continue
+            done, _ = wait(running, timeout=5, return_when=FIRST_COMPLETED)
+            dead = [f for f in done if isinstance(f.exception(), BrokenProcessPool)]
+            for f in set(done) - set(dead):
+                job = running.pop(f)
+                yield job, None if f.exception() else f.result(), f.exception()
+            if dead:
+                lost = list(running.values())
+                running.clear()
+                pool.shutdown(wait=False, cancel_futures=True)
+                pool = None
+                if len(lost) == 1:
+                    key = repr(lost[0])
+                    deaths[key] = deaths.get(key, 0) + 1
+                    if deaths[key] >= MAX_DEATHS:
+                        yield lost.pop(), None, WorkerDied("the worker process died three times on this job")
+                suspects = lost + suspects
+    finally:
+        if pool:
+            pool.shutdown(wait=False, cancel_futures=True)

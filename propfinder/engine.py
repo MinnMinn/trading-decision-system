@@ -52,7 +52,7 @@ def calendar(ts, triple):
     return flat, np.diff(total[day - first], prepend=total[0])
 
 
-@njit(cache=True)
+@njit
 def _run(ts, op, hi, lo, cl, sp, side, stop_, target_, rr, limit, valid, flat, nights,
          commission, slip, swap_long, swap_short, intraday, max_hold, breakeven, trail):
     n = len(ts)
@@ -71,8 +71,8 @@ def _run(ts, op, hi, lo, cl, sp, side, stop_, target_, rr, limit, valid, flat, n
                 j, price = k, op[k] + (sp[k] if s > 0 else 0.0) + s * slip * sp[k]
         else:
             for k in range(i + 1, min(i + 1 + valid[i], n)):
-                if intraday and flat[k]:
-                    break
+                if (intraday and flat[k]) or (k - 1 > i and side[k - 1] != 0):
+                    break  # a newer signal replaces the resting order the moment it appears
                 if s > 0 and lo[k] + sp[k] < limit[i]:
                     j, price = k, min(limit[i], op[k] + sp[k])
                     break

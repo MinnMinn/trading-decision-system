@@ -85,3 +85,35 @@ def test_costs_come_from_the_terminal_spec(tmp_path):
     assert c.commission > 0
     coin = for_symbol(tmp_path, "XRPUSD", price=0.5)  # research only: charged like the broker's other coins
     assert coin.swap_long == coin.swap_short < 0
+
+
+def test_pms_4_no_lookahead_a_new_signal_replaces_the_resting_order(make_bars):
+    """The second order fills first. Whether the first would fill later must not decide if the second is taken."""
+    path = [100, 100, 100, 99.4, 99.4, 98.4, 98.4, 98.4]
+    o = Orders.empty(8)
+    for i, limit in ((0, 98.5), (2, 99.5)):
+        o.side[i], o.stop[i], o.rr[i], o.limit[i], o.valid[i] = 1, limit - 1, 1.0, limit, 7
+    got = simulate(make_bars(path), o, FREE, Rules())
+    assert got.signal_i.tolist() == [2]
+    assert got.entry[0] == pytest.approx(99.5)
+
+
+def test_pms_4_no_lookahead_noise_pays_nothing():
+    """On prices without memory and without costs every setup must average zero."""
+    from worlds import World
+
+    from propfinder.methods.context import Context
+    from propfinder.methods.library import STARTERS, trades
+    found = {}
+    for seed in range(4):
+        world = World(9000 + seed, days=(700, 1, 1), symbols=("EURUSD",))
+        s = world.series("EURUSD", 2**40)
+        for tf in ("5m", "15m", "30m"):
+            ctx = Context(s.bars, tf)
+            for spec in STARTERS:
+                if spec["tf"] == tf and "EURUSD" in spec["universe"]:
+                    r = trades(spec, s.bars, s.costs, ctx=ctx).r
+                    found.setdefault((spec["setup"]["block"], tf), []).append(r)
+    t = {k: r.mean() / r.std() * np.sqrt(len(r)) for k, r in ((k, pd.concat(v)) for k, v in found.items())}
+    assert len(t) >= 50
+    assert max(t.values()) < 4, sorted(t.items(), key=lambda x: -x[1])[:5]

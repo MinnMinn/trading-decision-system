@@ -97,17 +97,17 @@ Files: propfinder/stats.py, propfinder/gate.py, tests/test_gate.py
 ## T13: Sổ phép thử chỉ-thêm
 Blocked by: T12
 Covers: PMS-7, PMS-8, PMS-9
-- [ ] Lần mở niêm phong thứ hai bị từ chối
-- [ ] Sửa một dòng cũ bị phát hiện
-- [ ] Chạy lại từ bản ghi cho cùng con số
+- [x] Lần mở niêm phong thứ hai bị từ chối
+- [x] Sửa một dòng cũ bị phát hiện
+- [x] Chạy lại từ bản ghi cho cùng con số
 Test: python -m pytest tests/test_ledger.py
 Files: propfinder/ledger.py, tests/test_ledger.py
 
 ## T14: Quy trình trọn vẹn có ghép bộ
 Blocked by: T9, T10, T13
 Covers: PMS-5, PMS-6
-- [ ] Giá ngẫu nhiên cho tỉ lệ ĐẠT nhầm không quá 5%
-- [ ] Lợi thế cài sẵn được tìm ra ít nhất 80% số lần
+- [x] Giá ngẫu nhiên cho tỉ lệ ĐẠT nhầm không quá 5%
+- [x] Lợi thế cài sẵn được tìm ra ít nhất 80% số lần
 Test: python -m pytest tests/test_pipeline.py
 Files: propfinder/pipeline.py, propfinder/book.py, tests/test_pipeline.py
 
