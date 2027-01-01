@@ -167,9 +167,9 @@ Files: propfinder/live/broker.py, propfinder/live/executor.py, tests/test_execut
 ## T21: Xóa hệ thống cũ
 Blocked by: T20
 Covers: PMS-31
-- [ ] Không còn file nào trỏ tới phần đã xóa
-- [ ] Mã băm của data/history không đổi
-- [ ] CLAUDE.md còn một trang
+- [x] Không còn file nào trỏ tới phần đã xóa
+- [x] Mã băm của data/history không đổi
+- [x] CLAUDE.md còn một trang
 Test: python -m pytest tests/test_cleanup.py
 Files: scripts/**, integrations/**, config/**, mock/**, knowledge/**, trades/**, data/live/**, docs/**, .claude/**, .github/workflows/**, CLAUDE.md, README.md, AGENTS.md, tests/test_cleanup.py
 
