@@ -111,3 +111,11 @@ def test_a_symbol_without_history_in_a_layer_is_skipped():
     w.layers = w.layers._replace(discovery=(0, 1))
     t, _, _ = layer_trades({**STARTERS[0], "universe": ["EURUSD"]}, w, "discovery")
     assert t.empty
+
+
+def test_dense_start_tolerates_one_thin_month(make_bars):
+    full = make_bars([1.0] * (288 * 300))
+    hole = full[(full.ts < full.ts[0] + 100 * 86400) | (full.ts > full.ts[0] + 138 * 86400)]
+    assert dense_start(hole, 300) == full.ts[0]
+    padded = full[(full.ts % 86400 == 0) | (full.ts > full.ts[0] + 200 * 86400)]
+    assert dense_start(padded, 300) >= full.ts[0] + 195 * 86400

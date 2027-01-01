@@ -141,8 +141,8 @@ Files: propfinder/ideas.py, tests/test_ideas.py
 ## T18: Lệnh giấy trên giá mới
 Blocked by: T15
 Covers: PMS-19, PMS-26
-- [ ] Lệnh giấy trùng với backtest trên cùng dữ liệu
-- [ ] Phương pháp tệ hơn mức ghi trước tự bị dừng
+- [x] Lệnh giấy trùng với backtest trên cùng dữ liệu
+- [x] Phương pháp tệ hơn mức ghi trước tự bị dừng
 Test: python -m pytest tests/test_paper.py
 Files: propfinder/live/paper.py, propfinder/live/decay.py, tests/test_paper.py
 

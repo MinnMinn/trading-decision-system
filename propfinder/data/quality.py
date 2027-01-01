@@ -74,6 +74,7 @@ def dense_start(df, step):
     ids, first, count = np.unique(block, return_index=True, return_counts=True)
     enough = count >= 0.25 * (30 * 86400 / step) * 5 / 7
     enough[-1] = True  # the running block is still filling
+    enough[1:-1] |= enough[:-2] & enough[2:]  # a single thin month is a gap, not padding
     sparse = np.flatnonzero(~enough)
     i = sparse[-1] + 1 if len(sparse) else 0
     if i >= len(ids) - 1 and not count[-1] >= 0.25 * (30 * 86400 / step) * 5 / 7:
