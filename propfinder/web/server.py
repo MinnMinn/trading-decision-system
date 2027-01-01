@@ -4,7 +4,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .snapshot import combined
+from .document import combined
 
 PORT = 8787
 PAGE = Path(__file__).parent / "index.html"

@@ -206,7 +206,7 @@ def supervise(state, children=None, pause=1.0):
 
 def report(state, now):
     """The state of things in a few lines."""
-    from .web.snapshot import combined
+    from .web.document import combined
     d = combined(state, now)
     s, r = d["status"], d["research"]
     lines = [f"Tìm kiếm: {'mất tín hiệu' if d['lost'] else 'đang chạy'}, {s.get('trials', 0)} phép thử",

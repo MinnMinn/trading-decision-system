@@ -10,6 +10,7 @@ from pathlib import Path
 from .files import write_json
 from .grammar import EXIT, MAX_FILTERS, STOPS, TARGETS, TIMEFRAMES, UNIVERSES, SpecError
 from .methods.library import GRAMMAR
+from .web.words import describe
 
 EVERY, PER_HOUR, LOG = 3600, 3, 60
 MODEL, BUDGET, TIMEOUT = "claude-sonnet-5-5", "0.20", 300
@@ -124,7 +125,8 @@ class Ideas:
             id_, reason = (self._offer(spec) if accepted < PER_HOUR
                            else (None, f"vượt giới hạn {PER_HOUR} ý tưởng mỗi giờ"))
             accepted += id_ is not None
-            self.state["log"].append({"at": now, "id": id_, "accepted": id_ is not None, "reason": reason,
+            name = describe(GRAMMAR.normal(spec))[0] if id_ else "Ý tưởng không hợp lệ"
+            self.state["log"].append({"at": now, "id": id_, "accepted": id_ is not None, "reason": reason, "name": name,
                                       "why": str(given.get("why") if isinstance(given, dict) else "")[:400],
                                       "spec": spec})
         self.state["log"] = self.state["log"][-LOG:]

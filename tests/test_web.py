@@ -15,8 +15,9 @@ from propfinder.ledger import Ledger
 from propfinder.methods.library import GRAMMAR, STARTERS
 from propfinder.pipeline import Pipeline
 from propfinder.web import words
+from propfinder.web.document import combined
 from propfinder.web.server import make_server
-from propfinder.web.snapshot import combined, research
+from propfinder.web.snapshot import research
 
 WORLD = World(2, days=(60, 30, 30), edge=1e-4)
 CHANCE = {"passed": 0.9, "failed": 0.02, "median_days": 40.0}
@@ -165,3 +166,10 @@ def test_the_page_needs_nothing_from_outside():
 def test_follow_list_and_snapshot_agree(tmp_path):
     pipe = stage(tmp_path, "confirmed", "ĐẠT")
     assert {f["id"]: f["label"] for f in follow_list(pipe)} == {m["id"]: m["label"] for m in research(pipe)["methods"]}
+
+
+def test_the_web_server_stays_small():
+    import subprocess
+    import sys
+    code = "import sys, propfinder.web.server; print([m for m in ('numpy', 'pandas', 'numba') if m in sys.modules])"
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip() == "[]"

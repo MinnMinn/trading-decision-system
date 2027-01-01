@@ -1,9 +1,6 @@
 """What the page shows, as plain data. Every label is derived here from the ledger; the page only draws."""
-import json
-import re
 import time
 from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
 
@@ -14,7 +11,6 @@ from ..stats import curve
 from .words import FAMILIES, describe, style
 
 LAYERS = {"discovery": "Dữ liệu tìm kiếm", "confirmation": "Dữ liệu kiểm tra lại", "sealed": "Dữ liệu niêm phong"}
-LOST = 300  # seconds without a sign of life
 SHOWN, DOTS, EXAMPLES = 60, 2500, 4
 _ORDER = {"ĐẠT": 0, "Ứng viên": 1, "Trượt": 2}
 _STEP = {"5m": 300, "15m": 900, "30m": 1800, "1h": 3600}
@@ -148,46 +144,3 @@ def research(pipe):
                     "symbols": r["data"]["spec"]["universe"], "tf": r["data"]["spec"]["tf"], "passed": r["data"]["passed"],
                     "expectancy": (r["data"].get("metrics") or {}).get("expectancy"),
                     "trades": (r["data"].get("metrics") or {}).get("trades")} for r in ledger.of_kind("trial")[-12:]][::-1]})
-
-
-_PRIVATE = {"money", "volume", "ticket", "login", "equity", "balance", "account"}
-_PATHS = re.compile(r"[A-Za-z]:[\\/][^\s'\"]*|[\w.+-]+@[\w-]+\.[\w.]+|(?<!\w)/(?:home|Users)/[^\s'\"]*")
-
-
-def _scrub(x):
-    if isinstance(x, dict):
-        return {k: _scrub(v) for k, v in x.items() if k not in _PRIVATE}
-    if isinstance(x, list):
-        return [_scrub(v) for v in x]
-    return _PATHS.sub("…", x) if isinstance(x, str) else x
-
-
-def _read(path):
-    for _ in range(3):
-        try:
-            return json.loads(path.read_text("utf-8"))
-        except FileNotFoundError:
-            return None
-        except (OSError, ValueError):
-            time.sleep(0.02)
-    return None
-
-
-def combined(folder, now):
-    """The one document that both the local page and the Claude page read. Holds nothing private."""
-    folder = Path(folder)
-    status, live = _read(folder / "status.json") or {}, _read(folder / "live.json")
-    if live:
-        for m in live["methods"].values():
-            m["source"] = "Lệnh giấy"
-        for d in live["demo"]:
-            d["source"] = "Demo"
-    ideas = (_read(folder / "ideas.json") or {"log": []})["log"]
-    told = []
-    for i in ideas[-15:][::-1]:
-        known = i["accepted"] and isinstance(i.get("spec"), dict)
-        told.append({"at": i["at"], "accepted": i["accepted"], "reason": i["reason"], "why": i["why"],
-                     "name": describe(GRAMMAR.normal(i["spec"]))[0] if known else "Ý tưởng không hợp lệ"})
-    return _scrub({"served": now, "lost": now - status.get("at", 0) > LOST, "status": status, "live": live,
-                   "live_lost": bool(live) and now - live["at"] > LOST, "ideas": told,
-                   "research": _read(folder / "snapshot.json")})

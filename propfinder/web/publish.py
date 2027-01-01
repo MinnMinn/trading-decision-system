@@ -2,8 +2,8 @@
 import json
 from pathlib import Path
 
+from .document import combined
 from .server import PAGE
-from .snapshot import combined
 
 SPOT = '<script id="data" type="application/json"></script>'
 
